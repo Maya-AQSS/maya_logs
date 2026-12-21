@@ -7,6 +7,8 @@
 # Hosts: logs.ceedcv (SPA) y api.logs.ceedcv (API y WebSocket en /app).
 # MAYA_APPS_VIEWS_PASSWORD (D17): contraseña del rol maya_apps_views, que crea las vistas de
 # maya_apps; solo la recibe el Job views.
+# DEPLOYMENTS_TOKEN_DEV y DEPLOYMENTS_TOKEN_PROD: claves con las que el agente de cada entorno informa al panel de
+# despliegues (backend/config/deployments.php; 32 caracteres como mínimo).
 
 image:
   registry: 10.224.237.240:5000
@@ -26,6 +28,8 @@ vault:
   - FDW_USER_PERMISSIONS_PASSWORD
   - FDW_NOTIFICATION_RULES_PASSWORD
   - DB_PANEL_PASSWORD
+  - DEPLOYMENTS_TOKEN_DEV
+  - DEPLOYMENTS_TOKEN_PROD
   - MAYA_APPS_VIEWS_PASSWORD
 config:
   APP_FALLBACK_LOCALE: es
@@ -43,6 +47,7 @@ config:
   DB_PANEL_USERNAME: panel_user
   DB_PORT: '5432'
   DB_USERNAME: log_mgmt_user
+  DEPLOYMENTS_ENVIRONMENT: prod
   FDW_NOTIFICATION_RULES_DATABASE: maya_dashboard
   FDW_NOTIFICATION_RULES_HOST: 10.224.237.252
   FDW_NOTIFICATION_RULES_PORT: '5432'

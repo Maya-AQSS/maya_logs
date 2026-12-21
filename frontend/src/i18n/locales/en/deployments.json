@@ -1,0 +1,72 @@
+{
+  "title": "Deployments",
+  "subtitle": "Which version of each service exists and how it is doing in development and production",
+  "loading": "Loading deployments…",
+  "loadError": "Could not load the deployments: {{message}}",
+  "empty": {
+    "title": "No data yet",
+    "description": "No server has reported its deployments yet."
+  },
+  "kinds": {
+    "app": "Applications",
+    "odoo": "Odoo",
+    "platform": "Platform"
+  },
+  "steps": {
+    "tag": "Tag",
+    "image": "Image",
+    "registry": "Registry",
+    "dev": "Development",
+    "prod": "Production"
+  },
+  "status": {
+    "ok": "OK",
+    "running": "In progress",
+    "failed": "Failed",
+    "unknown": "No data"
+  },
+  "notes": {
+    "noTag": "No tag",
+    "stale": "The server is not reporting",
+    "notDeployed": "Not deployed",
+    "pending": "Latest not deployed yet",
+    "drift": "Not the recorded version",
+    "otherVersion": "Differs from development"
+  },
+  "summary": {
+    "ok": "All good: no deployment has failed or is in progress.",
+    "failed": "Something is failing in: {{names}}.",
+    "running": "In progress: {{names}}.",
+    "silent": "{{environment}}: the server has stopped reporting. What you see of that environment is the last thing known."
+  },
+  "badges": {
+    "differs": "Production runs another version",
+    "errors_one": "{{count}} severe error since the deployment",
+    "errors_other": "{{count}} severe errors since the deployment"
+  },
+  "actions": {
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "viewRun": "View log"
+  },
+  "fields": {
+    "version": "Version",
+    "expected": "Recorded version",
+    "since": "Since",
+    "by": "Launched by",
+    "health": "Health",
+    "replicas": "Replicas",
+    "errors": "Severe errors since then",
+    "reported": "Last report",
+    "components": "Components",
+    "modules": "Modules"
+  },
+  "replicas": "{{ready}} of {{desired}}",
+  "history": {
+    "title": "History",
+    "empty": "Nothing yet.",
+    "deployed": "Deployed",
+    "failed": "Failed",
+    "recovered": "Recovered"
+  }
+}

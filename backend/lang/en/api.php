@@ -12,4 +12,8 @@ return [
     'comments' => [
         'actor_not_in_directory' => 'Your user is not listed in the panel directory; you cannot comment.',
     ],
+    'deployments' => [
+        'not_configured' => 'The deployments panel has no agent token configured.',
+        'invalid_token' => 'Invalid agent token.',
+    ],
 ];
