@@ -69,7 +69,10 @@
     "showDetails": "Veure detalls",
     "hideDetails": "Amagar detalls",
     "viewRun": "Veure registre",
-    "viewLog": "Veure el registre complet en GitHub"
+    "viewLog": "Veure el registre complet en GitHub",
+    "rehearse": "Assajar {{version}} en producció",
+    "rehearseBack": "Assajar la tornada a {{version}}",
+    "rehearseRow": "Assajar en producció"
   },
   "details": {
     "title": "Rèpliques, components i historial",
@@ -102,11 +105,17 @@
     "database": "El que la versió actual va canviar en la base de dades no es desfà en tornar arrere.",
     "nextPush": "El pròxim canvi que entre en main tornarà a desplegar l'última versió.",
     "onItsWay": "{{version}} està de camí i es desplegarà damunt en acabar.",
-    "byHand": "Encara no es pot llançar des d'ací. Es fa amb estos comandos:",
+    "byHand": "Des d’ací no es pot llançar ara mateix. Es fa amb estes ordres:",
     "copy": "Copiar els comandos",
     "copied": "Copiats",
     "copyError": "No s'han pogut copiar: selecciona'ls i copia'ls a mà.",
-    "close": "Tancar"
+    "close": "Tancar",
+    "rehearsalSummary": "{{name}}: calcula què canviaria en producció en passar de {{from}} a {{to}}. No es toca res.",
+    "notAllowed": "No tens permís per a llançar-ho des d’ací. Qui puga fer-ho a mà usa estes ordres:",
+    "manual": "Fer-ho a mà",
+    "launch": "Posar {{version}}",
+    "rehearse": "Assajar",
+    "cancel": "Cancel·lar"
   },
   "fields": {
     "version": "Versió",
@@ -127,5 +136,22 @@
     "deployed": "Desplegada",
     "failed": "Fallada",
     "recovered": "Recuperada"
+  },
+  "request": {
+    "rehearsal": "Assaig: {{version}} en {{environment}}",
+    "pending": "Demanat. El servidor l’arreplega en uns segons.",
+    "running": "En marxa.",
+    "done": "Fet.",
+    "failed": "Ha fallat.",
+    "cancelled": "Anul·lat.",
+    "cancelling": "Anul·lant…",
+    "cancel": "Anul·lar",
+    "showLog": "Veure el registre",
+    "hideLog": "Amagar el registre",
+    "noLog": "Encara no hi ha res en el registre.",
+    "title": "Canvis demanats des d’ací",
+    "empty": "Cap.",
+    "line": "{{version}} en {{environment}}",
+    "rehearsalLine": "{{version}} en {{environment}} (assaig)"
   }
 }

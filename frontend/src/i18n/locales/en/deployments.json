@@ -69,7 +69,10 @@
     "showDetails": "Show details",
     "hideDetails": "Hide details",
     "viewRun": "View log",
-    "viewLog": "View the full log on GitHub"
+    "viewLog": "View the full log on GitHub",
+    "rehearse": "Rehearse {{version}} in production",
+    "rehearseBack": "Rehearse going back to {{version}}",
+    "rehearseRow": "Rehearse in production"
   },
   "details": {
     "title": "Replicas, components and history",
@@ -102,11 +105,17 @@
     "database": "What the current version changed in the database is not undone by going back.",
     "nextPush": "The next change that enters main will deploy the latest version again.",
     "onItsWay": "{{version}} is on its way and will be deployed on top when it finishes.",
-    "byHand": "It cannot be launched from here yet. These commands do it:",
+    "byHand": "It cannot be launched from here right now. Use these commands:",
     "copy": "Copy the commands",
     "copied": "Copied",
     "copyError": "Could not copy them: select them and copy them by hand.",
-    "close": "Close"
+    "close": "Close",
+    "rehearsalSummary": "{{name}}: works out what would change in production when going from {{from}} to {{to}}. Nothing is touched.",
+    "notAllowed": "You do not have permission to launch it from here. Anyone who can do it by hand uses these commands:",
+    "manual": "Do it by hand",
+    "launch": "Deploy {{version}}",
+    "rehearse": "Rehearse",
+    "cancel": "Cancel"
   },
   "fields": {
     "version": "Version",
@@ -127,5 +136,22 @@
     "deployed": "Deployed",
     "failed": "Failed",
     "recovered": "Recovered"
+  },
+  "request": {
+    "rehearsal": "Rehearsal: {{version}} in {{environment}}",
+    "pending": "Requested. The server picks it up in a few seconds.",
+    "running": "In progress.",
+    "done": "Done.",
+    "failed": "Failed.",
+    "cancelled": "Cancelled.",
+    "cancelling": "Cancelling…",
+    "cancel": "Cancel change",
+    "showLog": "Show log",
+    "hideLog": "Hide log",
+    "noLog": "Nothing in the log yet.",
+    "title": "Changes requested from here",
+    "empty": "None.",
+    "line": "{{version}} in {{environment}}",
+    "rehearsalLine": "{{version}} in {{environment}} (rehearsal)"
   }
 }

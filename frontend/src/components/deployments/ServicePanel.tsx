@@ -11,15 +11,27 @@ import type {
 import { ChangeDialog } from './ChangeDialog';
 import { DeploymentDetails } from './DeploymentDetails';
 import { EnvironmentCard } from './EnvironmentCard';
+import { RequestCard } from './RequestCard';
+import { useDeploymentRequestsQuery } from './useDeploymentRequests';
 import { useSecondsSince } from './useSecondsSince';
 import { VersionRow } from './VersionRow';
-import { focusStep, incoming, type StepId, splitName } from './versions';
+import {
+  focusStep,
+  incoming,
+  isOpenRequest,
+  type StepId,
+  splitName,
+  visibleRequest,
+} from './versions';
 
 const useDeploymentVersionsQuery = createDataHook<string, DeploymentVersion[]>({
   queryKey: (service) => ['deployments', service, 'versions'],
   fetcher: (service) => fetchDeploymentVersions(service),
   defaultOptions: { staleTime: 0 },
 });
+
+/** Con un cambio pedido, o recién acabado, se mira más a menudo. */
+const CHANGE_REFRESH = 5_000;
 
 type Target = { version: DeploymentVersion; environment: DeploymentEnvironmentName };
 
@@ -32,7 +44,11 @@ export function ServicePanel({
   refetchInterval: number;
 }) {
   const { t } = useTranslation('deployments');
-  const query = useDeploymentVersionsQuery(service.service, { refetchInterval });
+  const requests = useDeploymentRequestsQuery(service.service);
+  const request = visibleRequest(requests.data ?? []);
+  const query = useDeploymentVersionsQuery(service.service, {
+    refetchInterval: request ? Math.min(refetchInterval, CHANGE_REFRESH) : refetchInterval,
+  });
   const versions = query.data ?? [];
   // Sin tocar nada, abierto lo que está en marcha o ha fallado, y se pasa solo al paso siguiente.
   const [chosen, setChosen] = useState<{ version: string; step: StepId } | 'closed' | null>(null);
@@ -44,6 +60,9 @@ export function ServicePanel({
   const open = chosen === null ? focusStep(versions) : chosen === 'closed' ? null : chosen;
   const busy = { dev: false, prod: incoming(versions, 'prod') !== null };
   busy.dev = versions.some((version) => version.steps.dev?.state === 'running');
+  for (const pending of (requests.data ?? []).filter(isOpenRequest)) {
+    busy[pending.environment] = true;
+  }
   const { name, repository } = splitName(service.name);
   const change = (version: DeploymentVersion, environment: DeploymentEnvironmentName) =>
     setTarget({ version, environment });
@@ -67,10 +86,15 @@ export function ServicePanel({
             name={environment}
             versions={versions}
             seconds={seconds}
+            busy={busy[environment]}
             onChange={change}
           />
         ))}
       </div>
+
+      {request && (
+        <RequestCard key={request.id} request={request} updatedAt={requests.dataUpdatedAt} />
+      )}
 
       <Card>
         <Card.Header>

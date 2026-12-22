@@ -20,4 +20,6 @@ export const LOGS_PERMISSIONS = {
   errorCodeCommentCreate: 'error-code.comment.create',
   errorCodeCommentDelete: 'error-code.comment.delete',
   deploymentsIndex: 'deployments.index',
+  deploymentsPromote: 'deployments.promote',
+  deploymentsRollback: 'deployments.rollback',
 } as const;

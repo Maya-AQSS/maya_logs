@@ -89,9 +89,11 @@ export function VersionRow({
               disabled={busy.prod}
               onClick={() => onChange(version, 'prod')}
             >
-              {version.tag || !version.next_version
-                ? t('actions.toProd')
-                : t('actions.publishRow', { tag: `v${version.next_version}` })}
+              {service.environments.prod?.changes === 'rehearsal'
+                ? t('actions.rehearseRow')
+                : version.tag || !version.next_version
+                  ? t('actions.toProd')
+                  : t('actions.publishRow', { tag: `v${version.next_version}` })}
               <span className="sr-only"> ({label})</span>
             </Button>
           )}

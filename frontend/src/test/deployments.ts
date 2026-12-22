@@ -1,6 +1,7 @@
 import type {
   DeploymentEnvironment,
   DeploymentRelease,
+  DeploymentRequest,
   DeploymentService,
   DeploymentStep,
   DeploymentVersion,
@@ -28,6 +29,7 @@ export function deploymentEnvironment(
     components: [],
     modules: [],
     commands: { deploy: 'desplegar {version}', tag: 'etiquetar {tag} {commit}' },
+    changes: null,
     reported_at: '2026-12-21T12:00:00+00:00',
     ...overrides,
   };
@@ -99,5 +101,27 @@ export function deploymentVersion(
       prod: deploymentStep({ state: 'none' }),
       ...steps,
     },
+  };
+}
+
+/** Un cambio pedido en desarrollo que el servidor ya está haciendo. */
+export function deploymentRequest(overrides: Partial<DeploymentRequest> = {}): DeploymentRequest {
+  return {
+    id: 7,
+    service: 'maya-audit',
+    environment: 'dev',
+    action: 'deploy',
+    version: '1.0.0',
+    from_version: null,
+    rehearsal: false,
+    status: 'running',
+    requested_by: 'Ana Prueba',
+    message: null,
+    url: null,
+    cancel_requested: false,
+    created_at: new Date().toISOString(),
+    finished_at: null,
+    elapsed_seconds: 12,
+    ...overrides,
   };
 }

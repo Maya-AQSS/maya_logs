@@ -9,6 +9,10 @@ vi.mock('../api/deployments', () => ({
   fetchDeployments: vi.fn(),
   fetchDeploymentVersions: vi.fn(),
   fetchDeploymentEvents: vi.fn(),
+  fetchDeploymentRequests: vi.fn(),
+  fetchDeploymentRequest: vi.fn(),
+  requestDeployment: vi.fn(),
+  cancelDeploymentRequest: vi.fn(),
 }));
 vi.mock('../features/user-profile', () => ({
   useUserProfile: () => ({ hasPermission: (slug: string) => state.permissions.includes(slug) }),
@@ -19,13 +23,18 @@ vi.mock('../components/layout/PermissionGate', () => ({
 }));
 
 import {
+  cancelDeploymentRequest,
   fetchDeploymentEvents,
+  fetchDeploymentRequest,
+  fetchDeploymentRequests,
   fetchDeployments,
   fetchDeploymentVersions,
+  requestDeployment,
 } from '../api/deployments';
 import { i18n } from '../i18n';
 import {
   deploymentEnvironment,
+  deploymentRequest,
   deploymentService,
   deploymentStep,
   deploymentVersion,
@@ -77,6 +86,7 @@ describe('DeploymentsPage', () => {
     vi.mocked(fetchDeployments).mockResolvedValue([service()]);
     vi.mocked(fetchDeploymentVersions).mockResolvedValue([ahead, published]);
     vi.mocked(fetchDeploymentEvents).mockResolvedValue([]);
+    vi.mocked(fetchDeploymentRequests).mockResolvedValue([]);
   });
 
   it('no pide nada sin el permiso', () => {
@@ -236,6 +246,118 @@ describe('DeploymentsPage', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Volver a v1.0.0 en Desarrollo' }));
     expect(dialog.getByText(/base de datos no se deshace/)).toBeTruthy();
     expect(dialog.getByText('desplegar 1.0.0')).toBeTruthy();
+  });
+
+  describe('con cambios desde el panel', () => {
+    beforeEach(() => {
+      state.permissions = ['deployments.index', 'deployments.promote', 'deployments.rollback'];
+      vi.mocked(fetchDeployments).mockResolvedValue([
+        service({
+          environments: {
+            dev: deploymentEnvironment({ running_version: MAIN_17, changes: 'real' }),
+            prod: deploymentEnvironment({ changes: 'rehearsal' }),
+          },
+        }),
+      ]);
+    });
+
+    it('lanza la vuelta atrás en desarrollo y la sigue', async () => {
+      vi.mocked(requestDeployment).mockResolvedValue(deploymentRequest());
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Volver a v1.0.0' }));
+      const dialog = within(screen.getByRole('dialog'));
+      expect(dialog.getByText(/base de datos no se deshace/)).toBeTruthy();
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([
+        deploymentRequest({ action: 'rollback', message: 'Lanzando el despliegue en GitHub' }),
+      ]);
+      fireEvent.click(dialog.getByRole('button', { name: 'Volver a v1.0.0' }));
+
+      const card = within(await screen.findByTestId('request'));
+      expect(requestDeployment).toHaveBeenCalledWith('maya-audit', {
+        environment: 'dev',
+        action: 'rollback',
+        version: '1.0.0',
+      });
+      expect(card.getByRole('status').textContent).toBe('Lanzando el despliegue en GitHub');
+      expect(card.getByText(/Ana Prueba · 12 s/)).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // Con uno en marcha no se puede pedir otro en el mismo entorno.
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Volver a v1.0.0' }).disabled,
+      ).toBe(true);
+    });
+
+    it('ensaya producción sin hablar de etiquetas y enseña qué cambiaría', async () => {
+      vi.mocked(requestDeployment).mockResolvedValue(deploymentRequest());
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Ensayar main.17 en producción' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Ensayo: main.17 en Producción' }));
+      expect(dialog.getByText(/No se toca nada/)).toBeTruthy();
+      expect(dialog.queryByText(/Primero se etiqueta/)).toBeNull();
+      const finished = deploymentRequest({
+        environment: 'prod',
+        version: MAIN_17,
+        rehearsal: true,
+        status: 'done',
+        message: 'Ensayo acabado',
+        finished_at: new Date().toISOString(),
+      });
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([finished]);
+      vi.mocked(fetchDeploymentRequest).mockResolvedValue({ ...finished, log: '+ image: main.17' });
+      fireEvent.click(dialog.getByRole('button', { name: 'Ensayar' }));
+
+      expect(await screen.findByText('+ image: main.17')).toBeTruthy();
+      expect(requestDeployment).toHaveBeenCalledWith('maya-audit', {
+        environment: 'prod',
+        action: 'deploy',
+        version: MAIN_17,
+      });
+    });
+
+    it('si el servidor no lo acepta, lo dice y no cierra', async () => {
+      vi.mocked(requestDeployment).mockRejectedValue(new Error('Ya hay un cambio en marcha'));
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Volver a v1.0.0' }));
+      const dialog = within(screen.getByRole('dialog'));
+      fireEvent.click(dialog.getByRole('button', { name: 'Volver a v1.0.0' }));
+
+      expect(await dialog.findByText('Ya hay un cambio en marcha')).toBeTruthy();
+    });
+
+    it('sin el permiso solo enseña los comandos', async () => {
+      state.permissions = ['deployments.index', 'deployments.promote'];
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([
+        deploymentRequest({ environment: 'prod', action: 'rollback' }),
+      ]);
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Volver a v1.0.0' }));
+      const dialog = within(screen.getByRole('dialog'));
+
+      expect(dialog.getByText(/No tienes permiso/)).toBeTruthy();
+      expect(dialog.getByRole('button', { name: 'Copiar los comandos' })).toBeTruthy();
+      await screen.findByTestId('request');
+      expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    });
+
+    it('anula un cambio en marcha', async () => {
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([deploymentRequest()]);
+      vi.mocked(cancelDeploymentRequest).mockResolvedValue(deploymentRequest());
+      renderPage();
+
+      const button = await screen.findByRole('button', { name: 'Anular' });
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([
+        deploymentRequest({ cancel_requested: true }),
+      ]);
+      fireEvent.click(button);
+
+      expect(await screen.findByText('Anulando…')).toBeTruthy();
+      expect(cancelDeploymentRequest).toHaveBeenCalledWith(7);
+      expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    });
   });
 
   it('no ofrece cambiar lo que solo se cambia desde IaC', async () => {

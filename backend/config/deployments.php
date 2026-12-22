@@ -24,4 +24,13 @@ return [
      * Segundos sin noticias del agente tras los que un estado deja de darse por bueno.
      */
     'stale_after_seconds' => (int) env('DEPLOYMENTS_STALE_AFTER_SECONDS', 300),
+
+    /*
+     * Cambios pedidos desde el panel. Uno que nadie recoge a tiempo se da por fallido: no debe ejecutarse por sorpresa
+     * cuando el servidor vuelva. Uno en marcha sin noticias, también, para que se pueda pedir otro.
+     */
+    'requests' => [
+        'claim_within_seconds' => 120,
+        'silent_after_seconds' => 600,
+    ],
 ];
