@@ -316,6 +316,37 @@ describe('DeploymentsPage', () => {
       });
     });
 
+    it('sube a producción con la etiqueta que enseña', async () => {
+      vi.mocked(fetchDeployments).mockResolvedValue([
+        service({
+          environments: {
+            dev: deploymentEnvironment({ running_version: MAIN_17, changes: 'real' }),
+            prod: deploymentEnvironment({ changes: 'real' }),
+          },
+        }),
+      ]);
+      vi.mocked(requestDeployment).mockResolvedValue(deploymentRequest());
+      renderPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Publicar main.17 como v1.1.0' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Poner v1.1.0 en Producción' }));
+      expect(dialog.getByText(/Primero se etiqueta main.17 como v1.1.0/)).toBeTruthy();
+      expect(dialog.getByText(/Despliega en producción/)).toBeTruthy();
+      vi.mocked(fetchDeploymentRequests).mockResolvedValue([
+        deploymentRequest({ environment: 'prod', version: MAIN_17, tag: 'v1.1.0' }),
+      ]);
+      fireEvent.click(dialog.getByRole('button', { name: 'Poner v1.1.0' }));
+
+      const card = within(await screen.findByTestId('request'));
+      expect(card.getByText('Poner v1.1.0 en Producción')).toBeTruthy();
+      expect(requestDeployment).toHaveBeenCalledWith('maya-audit', {
+        environment: 'prod',
+        action: 'deploy',
+        version: MAIN_17,
+        tag: 'v1.1.0',
+      });
+    });
+
     it('si el servidor no lo acepta, lo dice y no cierra', async () => {
       vi.mocked(requestDeployment).mockRejectedValue(new Error('Ya hay un cambio en marcha'));
       renderPage();

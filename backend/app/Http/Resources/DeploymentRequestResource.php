@@ -20,6 +20,7 @@ class DeploymentRequestResource extends JsonResource
             'environment' => $this->environment,
             'action' => $this->action->value,
             'version' => $this->version,
+            'tag' => $this->tag,
             'from_version' => $this->from_version,
             'rehearsal' => $this->rehearsal,
             'status' => $this->status->value,

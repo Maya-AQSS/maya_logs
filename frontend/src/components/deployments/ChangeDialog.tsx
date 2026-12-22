@@ -58,7 +58,12 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
   const start = async () => {
     await request.mutateAsync({
       service: service.service,
-      payload: { environment, action, version: target.version.version },
+      payload: {
+        environment,
+        action,
+        version: target.version.version,
+        ...(change.needsTag && change.tag && !rehearsal ? { tag: change.tag } : {}),
+      },
     });
   };
   const copyLabel = copied === 'yes' ? t('change.copied') : t('change.copy');
@@ -102,6 +107,9 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
             </p>
           )}
           {change.goesBack && !rehearsal && <Warning>{t('change.database')}</Warning>}
+          {environment === 'prod' && launch && !rehearsal && (
+            <Warning>{t('change.production')}</Warning>
+          )}
           {environment === 'dev' && <Warning>{t('change.nextPush')}</Warning>}
           {onItsWay && (
             <Warning>

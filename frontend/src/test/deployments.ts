@@ -112,6 +112,7 @@ export function deploymentRequest(overrides: Partial<DeploymentRequest> = {}): D
     environment: 'dev',
     action: 'deploy',
     version: '1.0.0',
+    tag: null,
     from_version: null,
     rehearsal: false,
     status: 'running',

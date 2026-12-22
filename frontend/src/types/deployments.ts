@@ -152,6 +152,8 @@ export type DeploymentRequest = {
   environment: DeploymentEnvironmentName;
   action: DeploymentAction;
   version: string;
+  /** La etiqueta que se le pone al subirla a producción; `null` si ya la tenía o no le hace falta. */
+  tag: string | null;
   from_version: string | null;
   rehearsal: boolean;
   status: DeploymentRequestStatus;

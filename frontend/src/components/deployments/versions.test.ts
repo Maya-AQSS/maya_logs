@@ -214,8 +214,12 @@ describe('lanzar un cambio desde aquí', () => {
     expect(launchMode(service('real'), plan(v100, 'dev'))).toBe('real');
   });
 
-  it('sin etiqueta no sube a producción, pero se puede ensayar', () => {
-    expect(launchMode(service('real'), plan(main17, 'prod'))).toBeNull();
+  it('sube a producción lo que aún no tiene etiqueta si se sabe cuál le toca', () => {
+    const unknown = { ...main17, next_version: null };
+
+    expect(launchMode(service('real'), plan(main17, 'prod'))).toBe('real');
+    expect(launchMode(service('real'), plan(unknown, 'prod'))).toBeNull();
+    expect(launchMode(service('rehearsal'), plan(unknown, 'prod'))).toBe('rehearsal');
     expect(launchMode(service('rehearsal'), plan(main17, 'prod'))).toBe('rehearsal');
     expect(launchMode(service('real'), plan(v090, 'prod'))).toBe('real');
   });

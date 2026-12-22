@@ -46,7 +46,7 @@ export function RequestCard({
                 ? 'change.back'
                 : 'change.forward',
             {
-              version: versionLabel(request.version),
+              version: request.tag ?? versionLabel(request.version),
               environment: t(`steps.${request.environment}`),
             },
           )}

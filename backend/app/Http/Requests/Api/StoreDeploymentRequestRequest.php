@@ -22,6 +22,8 @@ class StoreDeploymentRequestRequest extends FormRequest
             'environment' => ['required', 'string', 'in:dev,prod'],
             'action' => ['required', Rule::enum(DeploymentAction::class)],
             'version' => ['required', 'string', 'max:190'],
+            // La que ha visto quien sube a producción una versión que aún no la tiene.
+            'tag' => ['nullable', 'string', 'regex:/^v\d{1,6}\.\d{1,6}\.\d{1,6}$/D'],
         ];
     }
 
