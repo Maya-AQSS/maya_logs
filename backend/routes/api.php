@@ -5,10 +5,13 @@ use App\Http\Controllers\Api\ArchivedLogCommentController;
 use App\Http\Controllers\Api\ArchivedLogController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeploymentController;
+use App\Http\Controllers\Api\DeploymentRequestController;
 use App\Http\Controllers\Api\ErrorCodeCommentController;
 use App\Http\Controllers\Api\ErrorCodeController;
 use App\Http\Controllers\Api\HealthCheckController;
 use App\Http\Controllers\Api\LogController;
+use App\Http\Middleware\AuthenticateDeploymentAgent;
 use Illuminate\Support\Facades\Route;
 use Maya\Profile\Routing\MeRoutes;
 
@@ -26,6 +29,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/health', [HealthCheckController::class, 'index']);
         Route::get('/health/live', [HealthCheckController::class, 'live']);
         Route::get('/health/ready', [HealthCheckController::class, 'ready']);
+
+        // Agentes de despliegue: sin usuario, con la clave de su entorno (config/deployments.php).
+        Route::post('/deployments/report', [DeploymentController::class, 'report'])
+                ->middleware(['throttle:60,1', AuthenticateDeploymentAgent::class]);
+        // Límite aparte: pregunta por peticiones cada pocos segundos.
+        Route::middleware(['throttle:120,1,deployment-requests', AuthenticateDeploymentAgent::class])->group(function () {
+                Route::post('/deployments/requests/claim', [DeploymentRequestController::class, 'claim']);
+                Route::patch('/deployments/requests/{id}', [DeploymentRequestController::class, 'progress'])->whereNumber('id');
+        });
 
         // Perfil: solo JWT (sin logs.login). El front necesita /me para saber permisos.
         Route::middleware(['jwt'])->group(function () {
@@ -68,6 +80,19 @@ Route::prefix('v1')->group(function () {
                 // Comments sobre ErrorCodes
                 Route::get('/error-codes/{id}/comments', [ErrorCodeCommentController::class, 'index'])->whereNumber('id')->middleware('permission:error-code.show');
                 Route::post('/error-codes/{id}/comments', [ErrorCodeCommentController::class, 'store'])->whereNumber('id')->middleware('permission:error-code.comment.create');
+
+                // Panel de despliegues
+                Route::get('/deployments', [DeploymentController::class, 'index'])->middleware('permission:deployments.index');
+                Route::get('/deployments/{service}/versions', [DeploymentController::class, 'versions'])->where('service', '[a-z0-9-]+')->middleware('permission:deployments.index');
+                Route::get('/deployments/{service}/events', [DeploymentController::class, 'events'])->where('service', '[a-z0-9-]+')->middleware('permission:deployments.index');
+
+                // Cambios de versión: además, deployments.promote o deployments.rollback (DeploymentRequestPolicy)
+                Route::middleware('permission:deployments.index')->group(function () {
+                        Route::get('/deployments/requests/{id}', [DeploymentRequestController::class, 'show'])->whereNumber('id');
+                        Route::post('/deployments/requests/{id}/cancel', [DeploymentRequestController::class, 'cancel'])->whereNumber('id');
+                        Route::get('/deployments/{service}/requests', [DeploymentRequestController::class, 'index'])->where('service', '[a-z0-9-]+');
+                        Route::post('/deployments/{service}/requests', [DeploymentRequestController::class, 'store'])->where('service', '[a-z0-9-]+');
+                });
 
                 // Comments (shallow): update / delete por id
                 Route::match(['put', 'patch'], '/comments/{id}', [CommentController::class, 'update'])->whereNumber('id');

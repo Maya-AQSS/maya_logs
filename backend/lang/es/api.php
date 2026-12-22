@@ -18,4 +18,8 @@ return [
     'comments' => [
         'actor_not_in_directory' => 'Tu usuario no aparece en el directorio del panel; no puedes comentar.',
     ],
+    'deployments' => [
+        'not_configured' => 'El panel de despliegues no tiene ninguna clave de agente configurada.',
+        'invalid_token' => 'Clave de agente no válida.',
+    ],
 ];
