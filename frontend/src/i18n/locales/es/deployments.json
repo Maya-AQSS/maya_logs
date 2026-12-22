@@ -1,0 +1,72 @@
+{
+  "title": "Despliegues",
+  "subtitle": "Qué versión hay de cada servicio y cómo está en desarrollo y en producción",
+  "loading": "Cargando despliegues…",
+  "loadError": "No se pudieron cargar los despliegues: {{message}}",
+  "empty": {
+    "title": "Aún no hay datos",
+    "description": "Ningún servidor ha informado todavía de sus despliegues."
+  },
+  "kinds": {
+    "app": "Aplicaciones",
+    "odoo": "Odoo",
+    "platform": "Plataforma"
+  },
+  "steps": {
+    "tag": "Etiqueta",
+    "image": "Imagen",
+    "registry": "Registry",
+    "dev": "Desarrollo",
+    "prod": "Producción"
+  },
+  "status": {
+    "ok": "Bien",
+    "running": "En marcha",
+    "failed": "Ha fallado",
+    "unknown": "Sin datos"
+  },
+  "notes": {
+    "noTag": "Sin etiqueta",
+    "stale": "El servidor no informa",
+    "notDeployed": "Sin desplegar",
+    "pending": "Falta desplegar la última",
+    "drift": "No es la versión apuntada",
+    "otherVersion": "Distinta de desarrollo"
+  },
+  "summary": {
+    "ok": "Todo en orden: ningún despliegue ha fallado ni está en marcha.",
+    "failed": "Hay algo que falla en: {{names}}.",
+    "running": "En marcha: {{names}}.",
+    "silent": "{{environment}}: el servidor ha dejado de informar. Lo que se ve de ese entorno es lo último que se supo."
+  },
+  "badges": {
+    "differs": "Producción tiene otra versión",
+    "errors_one": "{{count}} error grave desde el despliegue",
+    "errors_other": "{{count}} errores graves desde el despliegue"
+  },
+  "actions": {
+    "showDetails": "Ver detalles",
+    "hideDetails": "Ocultar detalles",
+    "viewRun": "Ver registro"
+  },
+  "fields": {
+    "version": "Versión",
+    "expected": "Versión apuntada",
+    "since": "Desde",
+    "by": "Lanzado por",
+    "health": "Salud",
+    "replicas": "Réplicas",
+    "errors": "Errores graves desde entonces",
+    "reported": "Último informe",
+    "components": "Componentes",
+    "modules": "Módulos"
+  },
+  "replicas": "{{ready}} de {{desired}}",
+  "history": {
+    "title": "Historial",
+    "empty": "Sin movimientos.",
+    "deployed": "Desplegada",
+    "failed": "Fallo",
+    "recovered": "Recuperada"
+  }
+}

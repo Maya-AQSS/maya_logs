@@ -18,4 +18,8 @@ return [
     'comments' => [
         'actor_not_in_directory' => 'El teu usuari no apareix en el directori del panell; no pots comentar.',
     ],
+    'deployments' => [
+        'not_configured' => 'El panell de desplegaments no té cap clau d\'agent configurada.',
+        'invalid_token' => 'Clau d\'agent no vàlida.',
+    ],
 ];

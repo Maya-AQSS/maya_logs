@@ -1,5 +1,6 @@
 {
   "logs": "Logs",
   "archivedLogs": "Archived",
-  "errorCodes": "Error codes"
+  "errorCodes": "Error codes",
+  "deployments": "Deployments"
 }

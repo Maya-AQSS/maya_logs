@@ -1,5 +1,11 @@
 import type { NavItem } from '@ceedcv-maya/shared-layout-react';
-import { AppsIcon, FolderIcon, HomeIcon, SearchIcon } from '@ceedcv-maya/shared-layout-react';
+import {
+  AppsIcon,
+  FolderIcon,
+  HomeIcon,
+  SearchIcon,
+  UploadIcon,
+} from '@ceedcv-maya/shared-layout-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfile } from '../../features/user-profile';
@@ -15,6 +21,7 @@ export function useNavItems(): NavItem[] {
       { id: 'logs', label: t('logs'), icon: SearchIcon, path: '/logs' },
       { id: 'archived-logs', label: t('archivedLogs'), icon: FolderIcon, path: '/archived-logs' },
       { id: 'error-codes', label: t('errorCodes'), icon: AppsIcon, path: '/error-codes' },
+      { id: 'deployments', label: t('deployments'), icon: UploadIcon, path: '/deployments' },
     ];
 
     return items.filter((item) => {
@@ -26,6 +33,9 @@ export function useNavItems(): NavItem[] {
       }
       if (item.id === 'error-codes') {
         return hasPermission(LOGS_PERMISSIONS.errorCodeIndex);
+      }
+      if (item.id === 'deployments') {
+        return hasPermission(LOGS_PERMISSIONS.deploymentsIndex);
       }
       return true;
     });

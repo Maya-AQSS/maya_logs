@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Repositories\Contracts\ApplicationRepositoryInterface;
 use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
+use App\Repositories\Contracts\DeploymentRepositoryInterface;
 use App\Repositories\Contracts\ErrorCodeRepositoryInterface;
 use App\Repositories\Contracts\LogIngestionRepositoryInterface;
 use App\Repositories\Contracts\LogRepositoryInterface;
@@ -14,6 +15,7 @@ use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Eloquent\ApplicationRepository;
 use App\Repositories\Eloquent\ArchivedLogRepository;
 use App\Repositories\Eloquent\CommentRepository;
+use App\Repositories\Eloquent\DeploymentRepository;
 use App\Repositories\Eloquent\ErrorCodeRepository;
 use App\Repositories\Eloquent\LogIngestionRepository;
 use App\Repositories\Eloquent\LogRepository;
@@ -27,8 +29,10 @@ use App\Services\Contracts\ApplicationServiceInterface;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use App\Services\Contracts\CommentContentSanitizerInterface;
 use App\Services\Contracts\CommentServiceInterface;
+use App\Services\Contracts\DeploymentServiceInterface;
 use App\Services\Contracts\ErrorCodeServiceInterface;
 use App\Services\Contracts\LogServiceInterface;
+use App\Services\DeploymentService;
 use App\Services\ErrorCodeService;
 use App\Services\LogService;
 use App\Services\PanelUserService;
@@ -64,6 +68,9 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(ErrorCodeRepositoryInterface::class, ErrorCodeRepository::class);
         $this->app->singleton(ErrorCodeServiceInterface::class, ErrorCodeService::class);
+
+        $this->app->singleton(DeploymentRepositoryInterface::class, DeploymentRepository::class);
+        $this->app->singleton(DeploymentServiceInterface::class, DeploymentService::class);
 
         // Resolver de perfil enriquecido cross-app: el shared MeController consume
         // este binding para devolver /me con permissions/study_type_ids/study_ids/

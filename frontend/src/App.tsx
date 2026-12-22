@@ -17,6 +17,9 @@ const ArchivedLogsPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
+const DeploymentsPage = lazy(() =>
+  import('./pages/DeploymentsPage').then((m) => ({ default: m.DeploymentsPage })),
+);
 const ErrorCodeCreatePage = lazy(() =>
   import('./pages/ErrorCodeCreatePage').then((m) => ({ default: m.ErrorCodeCreatePage })),
 );
@@ -49,6 +52,7 @@ function AppRoutes() {
         <Route path="/error-codes" element={<ErrorCodesPage />} />
         <Route path="/error-codes/create" element={<ErrorCodeCreatePage />} />
         <Route path="/error-codes/:id" element={<ErrorCodeDetailPage />} />
+        <Route path="/deployments" element={<DeploymentsPage />} />
         <Route path="*" element={<PlaceholderPage title={t('notFound')} />} />
       </Routes>
     </Suspense>

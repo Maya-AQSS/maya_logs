@@ -12,6 +12,7 @@ Este manual recoge las vistas funcionales principales del panel y resume para ca
 - [Listado de error codes](./06_error_codes_listado.md)
 - [Alta de error code](./07_error_code_creacion.md)
 - [Detalle y edicion de error code](./08_error_code_detalle_edicion.md)
+- [Despliegues](./09_despliegues.md)
 
 ## Alcance
 
