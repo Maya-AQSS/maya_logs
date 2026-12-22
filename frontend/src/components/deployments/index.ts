@@ -1,2 +1,2 @@
-export { DeploymentCard } from './DeploymentCard';
-export { summarize } from './pipeline';
+export { ServiceList } from './ServiceList';
+export { ServicePanel } from './ServicePanel';

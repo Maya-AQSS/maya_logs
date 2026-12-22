@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Contracts;
 
 use App\Dtos\DeploymentServiceDto;
+use App\Dtos\DeploymentVersionDto;
 use App\Models\DeploymentEvent;
 use Illuminate\Support\Collection;
 
@@ -19,6 +20,13 @@ interface DeploymentServiceInterface
 
     /** @return list<DeploymentServiceDto> */
     public function overview(): array;
+
+    /**
+     * Las versiones de un servicio con su recorrido, la más nueva primero. Vacío si nadie ha informado de él.
+     *
+     * @return list<DeploymentVersionDto>
+     */
+    public function versions(string $service): array;
 
     /** @return Collection<int, DeploymentEvent> */
     public function history(string $service, int $limit = 50): Collection;

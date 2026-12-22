@@ -6,8 +6,10 @@ namespace App\Services;
 
 use App\Dtos\DeploymentEnvironmentDto;
 use App\Dtos\DeploymentServiceDto;
+use App\Dtos\DeploymentVersionDto;
 use App\Enums\DeploymentEventType;
 use App\Enums\DeploymentStatus;
+use App\Enums\DeploymentStepState;
 use App\Models\DeploymentState;
 use App\Repositories\Contracts\DeploymentRepositoryInterface;
 use App\Services\Contracts\DeploymentServiceInterface;
@@ -17,7 +19,10 @@ use Illuminate\Support\Facades\DB;
 
 class DeploymentService implements DeploymentServiceInterface
 {
-    public function __construct(private DeploymentRepositoryInterface $deployments) {}
+    public function __construct(
+        private DeploymentRepositoryInterface $deployments,
+        private DeploymentVersions $versions,
+    ) {}
 
     public function record(string $environment, array $report): void
     {
@@ -34,7 +39,8 @@ class DeploymentService implements DeploymentServiceInterface
                 $this->deployments->deleteStatesExcept($environment, array_column($services, 'service'));
             }
 
-            foreach ($report['releases'] ?? [] as $release) {
+            $releases = $report['releases'] ?? [];
+            foreach ($releases as $release) {
                 $this->deployments->saveRelease($release['service'], $release['version'], [
                     'tag' => $release['tag'] ?? null,
                     'commit' => $release['commit'] ?? null,
@@ -42,23 +48,33 @@ class DeploymentService implements DeploymentServiceInterface
                     'image_status' => $release['image_status'] ?? DeploymentStatus::Unknown->value,
                     'image_url' => $release['image_url'] ?? null,
                     'registry_status' => $release['registry_status'] ?? DeploymentStatus::Unknown->value,
+                    'title' => $release['title'] ?? null,
+                    'next_version' => $release['next_version'] ?? null,
+                    'stages' => $release['stages'] ?? null,
                     'reported_at' => $now,
                 ]);
+            }
+            foreach (collect($releases)->groupBy('service') as $service => $reported) {
+                $this->deployments->deleteReleasesExcept((string) $service, $reported->pluck('version')->all());
             }
         });
     }
 
     public function overview(): array
     {
-        $releases = $this->deployments->latestReleases();
+        $releases = $this->deployments->releases()->groupBy('service');
+        $deployed = $this->deployments->lastDeployments();
 
         return $this->deployments->states()
             ->groupBy('service')
-            ->map(function (Collection $rows, string $service) use ($releases): DeploymentServiceDto {
+            ->map(function (Collection $rows, string $service) use ($releases, $deployed): DeploymentServiceDto {
                 /** @var DeploymentState $first */
                 $first = $rows->first();
-                $environments = $rows
-                    ->keyBy('environment')
+                $states = $rows->keyBy('environment');
+                $own = $releases->get($service, collect());
+                $latest = $own->first();
+                $versions = $this->versions->build($own, $states, $deployed[$service] ?? []);
+                $environments = $states
                     ->map(fn (DeploymentState $state): DeploymentEnvironmentDto => $this->environment($state))
                     ->all();
 
@@ -66,13 +82,24 @@ class DeploymentService implements DeploymentServiceInterface
                     service: $service,
                     name: $first->name,
                     kind: $first->kind,
-                    release: $releases->get($service),
+                    release: $latest,
                     environments: $environments,
                     inSync: $this->inSync($environments),
+                    activity: $this->activity($versions),
+                    failure: $this->failure($versions, $environments),
                 );
             })
             ->values()
             ->all();
+    }
+
+    public function versions(string $service): array
+    {
+        return $this->versions->build(
+            $this->deployments->releases($service),
+            $this->deployments->states()->where('service', $service)->keyBy('environment'),
+            $this->deployments->lastDeployments($service)[$service] ?? [],
+        );
     }
 
     public function history(string $service, int $limit = 50): Collection
@@ -112,6 +139,9 @@ class DeploymentService implements DeploymentServiceInterface
             'details' => [
                 'components' => $report['components'] ?? [],
                 'modules' => $report['modules'] ?? [],
+                'history' => $report['history'] ?? [],
+                'rollout' => $report['rollout'] ?? null,
+                'commands' => $report['commands'] ?? null,
             ],
             'reported_at' => $now,
         ]);
@@ -177,6 +207,64 @@ class DeploymentService implements DeploymentServiceInterface
                 ? $this->deployments->countSevereLogsSince($state->service, $state->deployed_at)
                 : null,
         );
+    }
+
+    /**
+     * El primer paso en marcha, de la versión más nueva a la más antigua; si solo hay alguno en espera, ese.
+     *
+     * @param  list<DeploymentVersionDto>  $versions
+     * @return array{version: DeploymentVersionDto, step: string}|null
+     */
+    private function activity(array $versions): ?array
+    {
+        return $this->firstStep($versions, DeploymentStepState::Running)
+            ?? $this->firstStep($versions, DeploymentStepState::Waiting);
+    }
+
+    /**
+     * Lo que falló y sigue pendiente: la versión más nueva, si no pasó de su imagen o de la registry, o la que falló en
+     * un entorno que aún está en rojo.
+     *
+     * @param  list<DeploymentVersionDto>  $versions
+     * @param  array<string, DeploymentEnvironmentDto>  $environments
+     * @return array{version: DeploymentVersionDto, step: string}|null
+     */
+    private function failure(array $versions, array $environments): ?array
+    {
+        foreach (['image', 'registry'] as $step) {
+            if (($versions[0] ?? null)?->steps()[$step]->state === DeploymentStepState::Failed) {
+                return ['version' => $versions[0], 'step' => $step];
+            }
+        }
+        foreach ($environments as $name => $environment) {
+            if ($environment->status !== DeploymentStatus::Failed) {
+                continue;
+            }
+            foreach ($versions as $version) {
+                if ($version->steps()[$name]?->state === DeploymentStepState::Failed) {
+                    return ['version' => $version, 'step' => $name];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<DeploymentVersionDto>  $versions
+     * @return array{version: DeploymentVersionDto, step: string}|null
+     */
+    private function firstStep(array $versions, DeploymentStepState $state): ?array
+    {
+        foreach ($versions as $version) {
+            foreach ($version->steps() as $name => $step) {
+                if ($step?->state === $state) {
+                    return ['version' => $version, 'step' => $name];
+                }
+            }
+        }
+
+        return null;
     }
 
     /** @param  array<string, DeploymentEnvironmentDto>  $environments */

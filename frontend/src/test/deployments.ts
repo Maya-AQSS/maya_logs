@@ -2,6 +2,8 @@ import type {
   DeploymentEnvironment,
   DeploymentRelease,
   DeploymentService,
+  DeploymentStep,
+  DeploymentVersion,
 } from '../types/deployments';
 
 /** Datos de ejemplo para los tests del panel de despliegues: todo bien y la misma versión. */
@@ -25,6 +27,7 @@ export function deploymentEnvironment(
     errors_since_deploy: null,
     components: [],
     modules: [],
+    commands: { deploy: 'desplegar {version}', tag: 'etiquetar {tag} {commit}' },
     reported_at: '2026-12-21T12:00:00+00:00',
     ...overrides,
   };
@@ -46,11 +49,55 @@ export function deploymentRelease(overrides: Partial<DeploymentRelease> = {}): D
 export function deploymentService(overrides: Partial<DeploymentService> = {}): DeploymentService {
   return {
     service: 'maya-audit',
-    name: 'maya-audit',
+    name: 'AudiCEED (maya_audit)',
     kind: 'app',
     in_sync: true,
+    activity: null,
+    failure: null,
     release: deploymentRelease(),
     environments: { dev: deploymentEnvironment(), prod: deploymentEnvironment() },
     ...overrides,
+  };
+}
+
+export function deploymentStep(overrides: Partial<DeploymentStep> = {}): DeploymentStep {
+  return {
+    state: 'ok',
+    current: false,
+    at: null,
+    url: null,
+    message: null,
+    elapsed_seconds: null,
+    expected_seconds: null,
+    percent: null,
+    steps: [],
+    ...overrides,
+  };
+}
+
+/** Una versión de `main` ya construida, que no ha llegado a ningún entorno. */
+export function deploymentVersion(
+  version: string,
+  overrides: Partial<Omit<DeploymentVersion, 'steps'>> & {
+    steps?: Partial<DeploymentVersion['steps']>;
+  } = {},
+): DeploymentVersion {
+  const { steps, ...rest } = overrides;
+  return {
+    version,
+    aliases: [],
+    tag: null,
+    next_version: null,
+    commit: '98194227584ace02cff4a3aa6125021b8d61a362',
+    title: null,
+    released_at: '2026-12-20T12:00:00+00:00',
+    ...rest,
+    steps: {
+      image: deploymentStep(),
+      registry: deploymentStep(),
+      dev: deploymentStep({ state: 'none' }),
+      prod: deploymentStep({ state: 'none' }),
+      ...steps,
+    },
   };
 }

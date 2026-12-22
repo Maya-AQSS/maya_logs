@@ -1,53 +1,112 @@
 {
   "title": "Deployments",
-  "subtitle": "Which version of each service exists and how it is doing in development and production",
+  "subtitle": "What each environment runs and, below, every version with its journey",
   "loading": "Loading deployments…",
   "loadError": "Could not load the deployments: {{message}}",
+  "silent": "{{environment}}: the server has stopped reporting. What you see of that environment is the last thing known.",
   "empty": {
     "title": "No data yet",
     "description": "No server has reported its deployments yet."
   },
-  "kinds": {
-    "app": "Applications",
-    "odoo": "Odoo",
-    "platform": "Platform"
-  },
   "steps": {
-    "tag": "Tag",
+    "commit": "Change",
     "image": "Image",
     "registry": "Registry",
     "dev": "Development",
+    "tag": "Tag",
     "prod": "Production"
   },
-  "status": {
-    "ok": "OK",
+  "state": {
+    "ok": "Done",
+    "current": "Running here",
     "running": "In progress",
+    "waiting": "Waiting",
     "failed": "Failed",
+    "past": "Was here",
+    "none": "Not done",
     "unknown": "No data"
   },
-  "notes": {
-    "noTag": "No tag",
+  "list": {
+    "label": "Services",
+    "progress": "Progress of {{name}}",
+    "running": "{{step}} of {{version}}",
+    "runningPercent": "{{step}} of {{version}} · {{percent}}%",
+    "failed": "{{step}}: {{version}} failed",
+    "down": "{{step}}: failing",
+    "silent": "{{step}}: no news",
+    "same": "{{version}} in both",
+    "different": "{{dev}} · production {{prod}}"
+  },
+  "environment": {
+    "nobody": "Nobody reports this environment.",
+    "since": "since {{date}}",
+    "coming": "{{version}} is coming: {{step}}",
+    "comingPercent": "{{version}} is coming: {{step}}, {{percent}}%",
+    "progress": "Progress towards {{environment}}",
     "stale": "The server is not reporting",
-    "notDeployed": "Not deployed",
-    "pending": "Latest not deployed yet",
-    "drift": "Not the recorded version",
-    "otherVersion": "Differs from development"
-  },
-  "summary": {
-    "ok": "All good: no deployment has failed or is in progress.",
-    "failed": "Something is failing in: {{names}}.",
-    "running": "In progress: {{names}}.",
-    "silent": "{{environment}}: the server has stopped reporting. What you see of that environment is the last thing known."
-  },
-  "badges": {
-    "differs": "Production runs another version",
+    "failed": "{{version}} failed to deploy; this one is still running",
+    "down": "Not responding properly",
+    "drift": "{{version}} is the one recorded in IaC",
     "errors_one": "{{count}} severe error since the deployment",
     "errors_other": "{{count}} severe errors since the deployment"
   },
+  "versions": {
+    "title": "Versions, newest to oldest",
+    "loadError": "Could not load the versions: {{message}}",
+    "inDev": "In development",
+    "inProd": "In production",
+    "percent": "{{percent}}%",
+    "stepOf": "{{step}} · {{version}}"
+  },
   "actions": {
+    "publish": "Publish {{version}}",
+    "publishAs": "Publish {{version}} as {{tag}}",
+    "publishRow": "Publish as {{tag}}",
+    "goBack": "Go back to {{version}}",
+    "toDev": "Put in development",
+    "retryDev": "Retry in development",
+    "toProd": "Put in production",
     "showDetails": "Show details",
     "hideDetails": "Hide details",
-    "viewRun": "View log"
+    "viewRun": "View log",
+    "viewLog": "View the full log on GitHub"
+  },
+  "details": {
+    "title": "Replicas, components and history",
+    "tagged": "Tagged as {{tag}}.",
+    "nextTag": "No tag. It will be {{tag}} when published.",
+    "noTag": "No tag.",
+    "running": "Running for {{timing}}",
+    "took": "Took {{duration}}",
+    "since": "Running since {{date}}",
+    "failed": "Failed on {{date}}",
+    "past": "Was here; deployed on {{date}}",
+    "seconds": "{{seconds}} s",
+    "minutes": "{{minutes}} min {{seconds}} s",
+    "elapsedOf": "{{elapsed}} of about {{expected}}",
+    "plain": {
+      "ok": "Done.",
+      "waiting": "Starts when the previous step ends.",
+      "failed": "Failed.",
+      "past": "Was here.",
+      "none": "Has not reached this step.",
+      "running": "In progress."
+    }
+  },
+  "change": {
+    "back": "Go back to {{version}} in {{environment}}",
+    "forward": "Put {{version}} in {{environment}}",
+    "summary": "{{name}}: {{from}} is running now and will change to {{to}}.",
+    "needsTag": "First, {{version}} is tagged as {{tag}}.",
+    "needsUnknownTag": "First, {{version}} has to be tagged: replace X.Y.Z with the number.",
+    "database": "What the current version changed in the database is not undone by going back.",
+    "nextPush": "The next change that enters main will deploy the latest version again.",
+    "onItsWay": "{{version}} is on its way and will be deployed on top when it finishes.",
+    "byHand": "It cannot be launched from here yet. These commands do it:",
+    "copy": "Copy the commands",
+    "copied": "Copied",
+    "copyError": "Could not copy them: select them and copy them by hand.",
+    "close": "Close"
   },
   "fields": {
     "version": "Version",

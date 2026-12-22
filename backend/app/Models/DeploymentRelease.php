@@ -19,6 +19,7 @@ class DeploymentRelease extends Model
             'registry_status' => DeploymentStatus::class,
             'released_at' => 'immutable_datetime',
             'reported_at' => 'immutable_datetime',
+            'stages' => 'array',
         ];
     }
 }

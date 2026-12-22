@@ -7,6 +7,7 @@ namespace App\Repositories\Contracts;
 use App\Models\DeploymentEvent;
 use App\Models\DeploymentRelease;
 use App\Models\DeploymentState;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 
@@ -28,6 +29,13 @@ interface DeploymentRepositoryInterface
     /** @param  array<string, mixed>  $attributes */
     public function saveRelease(string $service, string $version, array $attributes): DeploymentRelease;
 
+    /**
+     * Quita las versiones de un servicio que el agente ya no ve: se han borrado de la registry. El historial se queda.
+     *
+     * @param  list<string>  $versions
+     */
+    public function deleteReleasesExcept(string $service, array $versions): void;
+
     public function lastEvent(string $service, string $environment): ?DeploymentEvent;
 
     /** @param  array<string, mixed>  $attributes */
@@ -36,8 +44,15 @@ interface DeploymentRepositoryInterface
     /** @return Collection<int, DeploymentState> */
     public function states(): Collection;
 
-    /** @return Collection<string, DeploymentRelease> la última versión de cada servicio, por servicio */
-    public function latestReleases(): Collection;
+    /** @return Collection<int, DeploymentRelease> de todos los servicios o de uno, la más nueva primero */
+    public function releases(?string $service = null): Collection;
+
+    /**
+     * La última vez que se puso cada versión, según el historial.
+     *
+     * @return array<string, array<string, array<string, CarbonImmutable>>> por servicio, entorno y versión
+     */
+    public function lastDeployments(?string $service = null): array;
 
     /** @return Collection<int, DeploymentEvent> los más recientes primero */
     public function events(string $service, int $limit): Collection;

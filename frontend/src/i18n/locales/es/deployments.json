@@ -1,53 +1,112 @@
 {
   "title": "Despliegues",
-  "subtitle": "Qué versión hay de cada servicio y cómo está en desarrollo y en producción",
+  "subtitle": "Qué corre en cada entorno y, debajo, todas las versiones con su recorrido",
   "loading": "Cargando despliegues…",
   "loadError": "No se pudieron cargar los despliegues: {{message}}",
+  "silent": "{{environment}}: el servidor ha dejado de informar. Lo que se ve de ese entorno es lo último que se supo.",
   "empty": {
     "title": "Aún no hay datos",
     "description": "Ningún servidor ha informado todavía de sus despliegues."
   },
-  "kinds": {
-    "app": "Aplicaciones",
-    "odoo": "Odoo",
-    "platform": "Plataforma"
-  },
   "steps": {
-    "tag": "Etiqueta",
+    "commit": "Cambio",
     "image": "Imagen",
     "registry": "Registry",
     "dev": "Desarrollo",
+    "tag": "Etiqueta",
     "prod": "Producción"
   },
-  "status": {
-    "ok": "Bien",
+  "state": {
+    "ok": "Hecho",
+    "current": "Corriendo",
     "running": "En marcha",
+    "waiting": "En espera",
     "failed": "Ha fallado",
+    "past": "Estuvo aquí",
+    "none": "Sin hacer",
     "unknown": "Sin datos"
   },
-  "notes": {
-    "noTag": "Sin etiqueta",
+  "list": {
+    "label": "Servicios",
+    "progress": "Avance de {{name}}",
+    "running": "{{step}} de {{version}}",
+    "runningPercent": "{{step}} de {{version}} · {{percent}} %",
+    "failed": "{{step}}: falló {{version}}",
+    "down": "{{step}}: con fallos",
+    "silent": "{{step}}: sin noticias",
+    "same": "{{version}} en los dos",
+    "different": "{{dev}} · producción {{prod}}"
+  },
+  "environment": {
+    "nobody": "Nadie informa de este entorno.",
+    "since": "desde {{date}}",
+    "coming": "Llega {{version}}: {{step}}",
+    "comingPercent": "Llega {{version}}: {{step}}, {{percent}} %",
+    "progress": "Avance hacia {{environment}}",
     "stale": "El servidor no informa",
-    "notDeployed": "Sin desplegar",
-    "pending": "Falta desplegar la última",
-    "drift": "No es la versión apuntada",
-    "otherVersion": "Distinta de desarrollo"
-  },
-  "summary": {
-    "ok": "Todo en orden: ningún despliegue ha fallado ni está en marcha.",
-    "failed": "Hay algo que falla en: {{names}}.",
-    "running": "En marcha: {{names}}.",
-    "silent": "{{environment}}: el servidor ha dejado de informar. Lo que se ve de ese entorno es lo último que se supo."
-  },
-  "badges": {
-    "differs": "Producción tiene otra versión",
+    "failed": "{{version}} falló al desplegar; sigue esta",
+    "down": "No responde bien",
+    "drift": "En IaC está apuntada {{version}}",
     "errors_one": "{{count}} error grave desde el despliegue",
     "errors_other": "{{count}} errores graves desde el despliegue"
   },
+  "versions": {
+    "title": "Versiones, de la más nueva a la más antigua",
+    "loadError": "No se pudieron cargar las versiones: {{message}}",
+    "inDev": "En desarrollo",
+    "inProd": "En producción",
+    "percent": "{{percent}} %",
+    "stepOf": "{{step}} · {{version}}"
+  },
   "actions": {
+    "publish": "Publicar {{version}}",
+    "publishAs": "Publicar {{version}} como {{tag}}",
+    "publishRow": "Publicar como {{tag}}",
+    "goBack": "Volver a {{version}}",
+    "toDev": "Poner en desarrollo",
+    "retryDev": "Reintentar en desarrollo",
+    "toProd": "Poner en producción",
     "showDetails": "Ver detalles",
     "hideDetails": "Ocultar detalles",
-    "viewRun": "Ver registro"
+    "viewRun": "Ver registro",
+    "viewLog": "Ver el registro completo en GitHub"
+  },
+  "details": {
+    "title": "Réplicas, componentes e historial",
+    "tagged": "Etiquetada como {{tag}}.",
+    "nextTag": "Sin etiqueta. Al publicarla le toca {{tag}}.",
+    "noTag": "Sin etiqueta.",
+    "running": "Lleva {{timing}}",
+    "took": "Tardó {{duration}}",
+    "since": "Corriendo desde el {{date}}",
+    "failed": "Falló el {{date}}",
+    "past": "Estuvo aquí; se puso el {{date}}",
+    "seconds": "{{seconds}} s",
+    "minutes": "{{minutes}} min {{seconds}} s",
+    "elapsedOf": "{{elapsed}} de unos {{expected}}",
+    "plain": {
+      "ok": "Hecho.",
+      "waiting": "Empieza cuando acabe el paso anterior.",
+      "failed": "Ha fallado.",
+      "past": "Estuvo aquí.",
+      "none": "No ha llegado a este paso.",
+      "running": "En marcha."
+    }
+  },
+  "change": {
+    "back": "Volver a {{version}} en {{environment}}",
+    "forward": "Poner {{version}} en {{environment}}",
+    "summary": "{{name}}: ahora corre {{from}} y pasará a {{to}}.",
+    "needsTag": "Primero se etiqueta {{version}} como {{tag}}.",
+    "needsUnknownTag": "Primero hay que etiquetar {{version}}: pon el número en lugar de X.Y.Z.",
+    "database": "Lo que la versión actual cambió en la base de datos no se deshace al volver atrás.",
+    "nextPush": "El próximo cambio que entre en main volverá a desplegar la última versión.",
+    "onItsWay": "{{version}} está en camino y se desplegará encima al terminar.",
+    "byHand": "Todavía no se puede lanzar desde aquí. Se hace con estos comandos:",
+    "copy": "Copiar los comandos",
+    "copied": "Copiados",
+    "copyError": "No se han podido copiar: selecciónalos y cópialos a mano.",
+    "close": "Cerrar"
   },
   "fields": {
     "version": "Versión",
