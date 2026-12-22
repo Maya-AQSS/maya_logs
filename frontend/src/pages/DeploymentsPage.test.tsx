@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ permissions: [] as string[] }));
 
 vi.mock('../api/deployments', () => ({
   fetchDeployments: vi.fn(),
+  fetchDeploymentVersions: vi.fn(),
   fetchDeploymentEvents: vi.fn(),
 }));
 vi.mock('../features/user-profile', () => ({
@@ -16,16 +18,53 @@ vi.mock('../components/layout/PermissionGate', () => ({
     state.permissions.includes(permission) ? children : <p>sin permiso</p>,
 }));
 
-import { fetchDeploymentEvents, fetchDeployments } from '../api/deployments';
+import {
+  fetchDeploymentEvents,
+  fetchDeployments,
+  fetchDeploymentVersions,
+} from '../api/deployments';
 import { i18n } from '../i18n';
-import { deploymentEnvironment, deploymentService } from '../test/deployments';
+import {
+  deploymentEnvironment,
+  deploymentService,
+  deploymentStep,
+  deploymentVersion,
+} from '../test/deployments';
+import type { DeploymentService } from '../types/deployments';
 import { DeploymentsPage } from './DeploymentsPage';
 
-function renderPage() {
+const MAIN_17 = '0.0.0-main.17.g2153ae8';
+const MAIN_18 = '0.0.0-main.18.g7be20f4';
+
+const ahead = deploymentVersion(MAIN_17, {
+  next_version: '1.1.0',
+  commit: '2153ae8',
+  title: 'feat: ver los despliegues',
+  steps: { dev: deploymentStep({ current: true }) },
+});
+const published = deploymentVersion('1.0.0', {
+  tag: 'v1.0.0',
+  steps: { dev: deploymentStep({ state: 'past' }), prod: deploymentStep({ current: true }) },
+});
+
+function service(overrides: Partial<DeploymentService> = {}): DeploymentService {
+  return deploymentService({
+    in_sync: false,
+    environments: {
+      dev: deploymentEnvironment({ running_version: MAIN_17, expected_version: MAIN_17 }),
+      prod: deploymentEnvironment(),
+    },
+    ...overrides,
+  });
+}
+
+function renderPage(url = '/deployments') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <DeploymentsPage />
+      <MemoryRouter initialEntries={[url]}>
+        <DeploymentsPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -35,6 +74,8 @@ describe('DeploymentsPage', () => {
     vi.clearAllMocks();
     await i18n.changeLanguage('es');
     state.permissions = ['deployments.index'];
+    vi.mocked(fetchDeployments).mockResolvedValue([service()]);
+    vi.mocked(fetchDeploymentVersions).mockResolvedValue([ahead, published]);
     vi.mocked(fetchDeploymentEvents).mockResolvedValue([]);
   });
 
@@ -44,42 +85,185 @@ describe('DeploymentsPage', () => {
 
     expect(screen.getByText('sin permiso')).toBeTruthy();
     expect(fetchDeployments).not.toHaveBeenCalled();
+    expect(fetchDeploymentVersions).not.toHaveBeenCalled();
   });
 
-  it('dice que todo va bien y agrupa por tipo', async () => {
-    vi.mocked(fetchDeployments).mockResolvedValue([
-      deploymentService(),
-      deploymentService({ service: 'odoo', name: 'Odoo', kind: 'odoo' }),
-    ]);
+  it('enseña lo que corre en cada entorno y las versiones con sus pasos en orden', async () => {
     renderPage();
 
-    expect(await screen.findByText(/Todo en orden/)).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Aplicaciones',
-      'Odoo',
-    ]);
+    const row = within(await screen.findByTestId(`version-${MAIN_17}`));
+    expect(row.getByText('feat: ver los despliegues')).toBeTruthy();
+    expect(
+      row
+        .getAllByRole('button', { expanded: false })
+        .map(
+          (button) =>
+            button.textContent?.match(/Cambio|Imagen|Registry|Desarrollo|Etiqueta|Producción/)?.[0],
+        ),
+    ).toEqual(['Cambio', 'Imagen', 'Registry', 'Desarrollo', 'Etiqueta', 'Producción']);
+    expect(within(screen.getByTestId('environment-dev')).getByText('main.17')).toBeTruthy();
+    expect(within(screen.getByTestId('environment-prod')).getByText('v1.0.0')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('avisa de lo que falla, con el enlace a su registro', async () => {
-    const service = deploymentService();
-    service.environments.dev = deploymentEnvironment({
-      status: 'failed',
-      deploy_status: 'failed',
-      deploy_url: 'https://github.com/Maya-AQSS/IaC/actions/runs/9',
-    });
-    vi.mocked(fetchDeployments).mockResolvedValue([service]);
+  it('cambia de servicio desde la lista', async () => {
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service(),
+      service({ service: 'odoo', name: 'Odoo', kind: 'odoo' }),
+    ]);
     renderPage();
 
-    expect((await screen.findByRole('alert')).textContent).toContain('maya-audit');
-    const card = within(screen.getByTestId('deployment-maya-audit'));
-    expect(card.getByRole('link', { name: /Ver registro.*Desarrollo/ }).getAttribute('href')).toBe(
-      'https://github.com/Maya-AQSS/IaC/actions/runs/9',
+    fireEvent.click(await screen.findByRole('button', { name: /Odoo/ }));
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Odoo');
+    await waitFor(() => expect(fetchDeploymentVersions).toHaveBeenLastCalledWith('odoo'));
+  });
+
+  it('abre el servicio del enlace', async () => {
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service(),
+      service({ service: 'odoo', name: 'Odoo', kind: 'odoo' }),
+    ]);
+    renderPage('/deployments?service=odoo');
+
+    expect((await screen.findByRole('heading', { level: 2 })).textContent).toBe('Odoo');
+    expect(fetchDeploymentVersions).not.toHaveBeenCalledWith('maya-audit');
+  });
+
+  it('abre solo lo que se está construyendo, con su avance y sus pasos', async () => {
+    const timing = { elapsed_seconds: 30, expected_seconds: 120, percent: null };
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service({ service: 'otra' }),
+      service({ activity: { version: MAIN_18, step: 'image', state: 'running', ...timing } }),
+    ]);
+    vi.mocked(fetchDeploymentVersions).mockResolvedValue([
+      deploymentVersion(MAIN_18, {
+        steps: {
+          image: deploymentStep({
+            state: 'running',
+            ...timing,
+            url: 'https://github.com/Maya-AQSS/maya_audit/actions/runs/9',
+            steps: [
+              { name: 'Preparar', status: 'ok', seconds: 10, expected_seconds: 10 },
+              { name: 'Construir', status: 'running', seconds: 20, expected_seconds: 62 },
+              { name: 'Publicar', status: 'waiting', seconds: null, expected_seconds: 29 },
+            ],
+          }),
+          registry: deploymentStep({ state: 'waiting' }),
+          dev: deploymentStep({ state: 'waiting' }),
+        },
+      }),
+      ahead,
+      published,
+    ]);
+    renderPage();
+
+    const details = within(await screen.findByRole('region', { name: 'Imagen · main.18' }));
+    expect(details.getAllByRole('listitem')).toHaveLength(3);
+    expect(details.getByText(/20 s de unos 1 min 02 s/)).toBeTruthy();
+    expect(details.getByRole('link').getAttribute('href')).toMatch(/runs\/9$/);
+    expect(
+      within(screen.getByTestId('environment-dev'))
+        .getByRole('progressbar')
+        .getAttribute('aria-valuenow'),
+    ).toBe('25');
+  });
+
+  it('dice qué ha fallado, por qué, y que sigue la anterior', async () => {
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service({
+        failure: {
+          version: MAIN_18,
+          step: 'dev',
+          state: 'failed',
+          elapsed_seconds: null,
+          expected_seconds: null,
+          percent: null,
+        },
+      }),
+    ]);
+    vi.mocked(fetchDeploymentVersions).mockResolvedValue([
+      deploymentVersion(MAIN_18, {
+        steps: { dev: deploymentStep({ state: 'failed', message: 'No arrancó' }) },
+      }),
+      ahead,
+      published,
+    ]);
+    renderPage();
+
+    expect(
+      (await screen.findByRole('region', { name: 'Desarrollo · main.18' })).textContent,
+    ).toContain('No arrancó');
+    expect(screen.getByTestId('environment-dev').textContent).toContain(
+      'main.18 falló al desplegar; sigue esta',
     );
+    expect(screen.getByRole('button', { name: /Reintentar en desarrollo/ })).toBeTruthy();
+  });
+
+  it('cierra y abre un paso al pulsarlo', async () => {
+    renderPage();
+    const row = within(await screen.findByTestId(`version-${MAIN_17}`));
+
+    fireEvent.click(row.getByRole('button', { name: /Etiqueta/ }));
+    expect(row.getByText('Sin etiqueta. Al publicarla le toca v1.1.0.')).toBeTruthy();
+
+    fireEvent.click(row.getByRole('button', { name: /Etiqueta/ }));
+    expect(row.queryByRole('region')).toBeNull();
+  });
+
+  it('explica cómo publicar y copia los comandos', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publicar main.17 como v1.1.0' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Poner v1.1.0 en Producción' }));
+    expect(dialog.getByText('Primero se etiqueta main.17 como v1.1.0.')).toBeTruthy();
+    expect(dialog.queryByText(/base de datos/)).toBeNull();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Copiar los comandos' }));
+
+    expect(await dialog.findByRole('button', { name: 'Copiados' })).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith('etiquetar v1.1.0 2153ae8\n\ndesplegar 1.1.0');
+    vi.unstubAllGlobals();
+  });
+
+  it('avisa de la base de datos al volver atrás', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Volver a v1.0.0' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Volver a v1.0.0 en Desarrollo' }));
+    expect(dialog.getByText(/base de datos no se deshace/)).toBeTruthy();
+    expect(dialog.getByText('desplegar 1.0.0')).toBeTruthy();
+  });
+
+  it('no ofrece cambiar lo que solo se cambia desde IaC', async () => {
+    const environment = deploymentEnvironment({ commands: null });
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service({ kind: 'odoo', environments: { dev: environment, prod: environment } }),
+    ]);
+    renderPage();
+    await screen.findByTestId(`version-${MAIN_17}`);
+
+    expect(screen.queryByRole('button', { name: /Volver|Publicar|Poner/ })).toBeNull();
+  });
+
+  it('avisa si un servidor deja de informar', async () => {
+    vi.mocked(fetchDeployments).mockResolvedValue([
+      service({
+        environments: {
+          dev: deploymentEnvironment({ stale: true }),
+          prod: deploymentEnvironment(),
+        },
+      }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByText(/Desarrollo: el servidor ha dejado de informar/)).toBeTruthy();
   });
 
   it('pide el historial solo al abrir los detalles', async () => {
-    vi.mocked(fetchDeployments).mockResolvedValue([deploymentService()]);
     vi.mocked(fetchDeploymentEvents).mockResolvedValue([
       {
         id: 1,

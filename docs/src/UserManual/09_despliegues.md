@@ -2,41 +2,53 @@
 
 ## Título de la vista
 
-Qué versión hay de cada servicio y cómo está en desarrollo y en producción.
+Qué versión corre en desarrollo y en producción, y todas las versiones de cada servicio con su recorrido.
 
 ## Descripción funcional
 
-Muestra cada servicio de la plataforma (las aplicaciones Maya, Odoo, Keycloak, n8n y user-worker) con los pasos de su
-última versión, en orden: etiqueta, imagen, registry, desarrollo y producción. Es de solo lectura: desde aquí no se
-despliega nada.
+A la izquierda están los servicios de la plataforma (las aplicaciones Maya, Odoo, Keycloak, n8n y user-worker). Al elegir
+uno se ve lo que corre en cada entorno y, debajo, sus versiones, de la más nueva a la más antigua. Cada versión lleva sus
+pasos en el orden en que ocurren: cambio, imagen, registry, desarrollo, etiqueta y producción. Odoo y los servicios de la
+plataforma no llevan ni cambio ni etiqueta.
 
-La información la envía cada minuto un agente desde el servidor de cada entorno. La pantalla se actualiza sola.
+Desde aquí todavía no se lanza nada: los botones explican qué va a pasar y dan los comandos para hacerlo.
+
+Un agente en el servidor de cada entorno envía la información: cada 30 segundos o cada minuto y, mientras hay algo en
+marcha, cada 10 segundos. La pantalla se actualiza sola.
 
 ## Objetivo para el usuario
 
-Saber de un vistazo hasta dónde ha llegado una versión y, si algo ha fallado, en qué paso y por qué.
+Seguir una versión desde que entra el cambio hasta que llega a producción, saber en qué paso ha fallado y por qué, y poder
+poner otra versión.
 
 ## Elementos visibles
 
-- Aviso general: todo en orden, qué falla, qué está en marcha o qué servidor ha dejado de informar.
-- Un bloque por servicio con sus cinco pasos. Cada paso está bien (✓), en marcha (…), ha fallado (✕) o no tiene datos (–).
-- Bajo cada paso, su versión y, si lo hay, el enlace a su registro.
-- «Producción tiene otra versión», cuando no es la de desarrollo.
-- «Errores graves desde el despliegue»: los registros críticos y altos que ha enviado esa aplicación desde entonces.
+- Lista de servicios: qué versión corre, qué está en marcha (con su avance) o qué ha fallado.
+- Desarrollo y Producción: la versión que corre, desde cuándo, lo que viene de camino y los errores graves desde el
+  despliegue (los registros críticos y altos que ha enviado esa aplicación).
+- Versiones: qué cambia, cuándo se hizo y sus pasos. Si la etiqueta y la imagen de `main` son del mismo cambio, salen juntas.
 
-| Aviso bajo un paso | Significa |
+| Estado de un paso | Significa |
 |---|---|
-| Sin etiqueta | La versión se construyó desde `main`, sin etiqueta |
-| Falta desplegar la última | Hay una versión más nueva que la que corre en desarrollo |
-| Distinta de desarrollo | Producción corre otra versión |
-| No es la versión apuntada | Lo que corre no coincide con la versión registrada para ese entorno |
-| El servidor no informa | Han pasado más de 5 minutos sin noticias: lo que se ve es lo último que se supo |
+| Hecho | Terminó bien |
+| Un porcentaje | Está en marcha. Si no lo mide el agente, se calcula con lo que tardó otras veces |
+| En espera | Empieza cuando acabe el paso anterior |
+| Corriendo | Es la versión que corre en ese entorno |
+| Estuvo aquí | Corrió en ese entorno y ahora corre otra |
+| Ha fallado | Al abrirlo se ve la causa y el enlace a su registro |
+| Sin hacer | No ha llegado a ese paso |
 
 ## Acciones disponibles
 
-- «Ver detalles»: por entorno, la causa del fallo, desde cuándo corre la versión, quién la lanzó, réplicas, componentes y
-  módulos de Odoo; y el historial del servicio (versiones desplegadas, fallos y recuperaciones).
+- Pulsar un paso: lo abre por dentro, con lo que ha tardado cada parte. Lo que está en marcha o acaba de fallar se abre solo.
+- «Volver a…» y «Poner en desarrollo»: cambian la versión de un entorno. A desarrollo puede ir cualquiera que tenga imagen.
+- «Publicar… como…» y «Poner en producción»: a producción solo van la que corre en desarrollo y las que ya estuvieron en
+  producción. Si aún no tiene etiqueta, se le pone antes.
+- «Ver detalles»: réplicas, componentes, módulos de Odoo e historial del servicio.
 - «Ver registro»: abre la ejecución que construyó o desplegó la versión.
+
+Al volver atrás, lo que la versión actual cambió en la base de datos no se deshace. Y el próximo cambio que entre en `main`
+vuelve a poner en desarrollo la última versión.
 
 ## Permiso
 
