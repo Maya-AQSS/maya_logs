@@ -103,6 +103,7 @@
     "needsTag": "Primero se etiqueta {{version}} como {{tag}}.",
     "needsUnknownTag": "Primero hay que etiquetar {{version}}: pon el número en lugar de X.Y.Z.",
     "database": "Lo que la versión actual cambió en la base de datos no se deshace al volver atrás.",
+    "production": "Despliega en producción. Antes se copia su base de datos. Mientras cambia, los avisos en directo y las tareas de fondo se paran alrededor de un minuto.",
     "nextPush": "El próximo cambio que entre en main volverá a desplegar la última versión.",
     "onItsWay": "{{version}} está en camino y se desplegará encima al terminar.",
     "byHand": "Desde aquí no se puede lanzar ahora mismo. Se hace con estos comandos:",

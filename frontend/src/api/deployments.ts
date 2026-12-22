@@ -48,6 +48,8 @@ export type DeploymentRequestPayload = {
   environment: DeploymentEnvironmentName;
   action: DeploymentAction;
   version: string;
+  /** Al subir a producción una versión sin etiqueta: la que se le pondrá. */
+  tag?: string;
 };
 
 /** POST /api/v1/deployments/{service}/requests — pide un cambio: lo hace el servidor del entorno. */
