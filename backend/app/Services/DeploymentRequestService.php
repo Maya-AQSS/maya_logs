@@ -32,11 +32,11 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
         private DeploymentServiceInterface $panel,
     ) {}
 
-    public function request(string $service, string $environment, DeploymentAction $action, string $version, string $userId): DeploymentRequest
+    public function request(string $service, string $environment, DeploymentAction $action, string $version, ?string $tag, string $userId): DeploymentRequest
     {
         $this->failAbandoned();
 
-        return DB::transaction(function () use ($service, $environment, $action, $version, $userId): DeploymentRequest {
+        return DB::transaction(function () use ($service, $environment, $action, $version, $tag, $userId): DeploymentRequest {
             // El bloqueo del estado hace esperar a otra petición simultánea del mismo servicio y entorno.
             $state = $this->deployments->stateForUpdate($service, $environment) ?? abort(404);
             $mode = $state->changeMode() ?? $this->conflict('changes_off');
@@ -48,13 +48,18 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 $this->conflict('busy');
             }
 
-            $this->check($versions, $environment, $action, $version, $mode);
+            $target = $this->check($versions, $environment, $action, $version);
+            $publishes = $environment === 'prod' && $mode === DeploymentChangeMode::Real && $target->release->tag === null;
+            if ($publishes) {
+                $this->checkTag($target, $tag);
+            }
 
             return $this->requests->create([
                 'service' => $service,
                 'environment' => $environment,
                 'action' => $action,
                 'version' => $version,
+                'tag' => $publishes ? $tag : null,
                 'from_version' => $state->running_version,
                 'rehearsal' => $mode === DeploymentChangeMode::Rehearsal,
                 'status' => DeploymentRequestStatus::Pending,
@@ -135,7 +140,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
      *
      * @param  list<DeploymentVersionDto>  $versions
      */
-    private function check(array $versions, string $environment, DeploymentAction $action, string $version, DeploymentChangeMode $mode): void
+    private function check(array $versions, string $environment, DeploymentAction $action, string $version): DeploymentVersionDto
     {
         $index = $current = null;
         foreach ($versions as $i => $candidate) {
@@ -163,7 +168,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 $this->reject('no_image');
             }
 
-            return;
+            return $target;
         }
 
         if ($target->registry->state !== DeploymentStepState::Ok) {
@@ -173,8 +178,19 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
         if (! $worksInDev && $target->prod?->state !== DeploymentStepState::Past) {
             $this->reject('not_tested');
         }
-        if ($mode === DeploymentChangeMode::Real && preg_match('/^\d+\.\d+\.\d+$/D', $version) !== 1) {
+
+        return $target;
+    }
+
+    /** El número que se publica es el que ha visto quien lo pide: si entretanto le toca otro, tiene que volver a mirarlo. */
+    private function checkTag(DeploymentVersionDto $target, ?string $tag): void
+    {
+        $next = $target->release->next_version;
+        if ($next === null) {
             $this->reject('no_tag');
+        }
+        if ($tag !== "v{$next}") {
+            $this->reject('tag_changed');
         }
     }
 

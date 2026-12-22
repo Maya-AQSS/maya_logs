@@ -43,6 +43,7 @@ class DeploymentRequestController extends Controller
             $request->validated('environment'),
             $request->action(),
             $request->validated('version'),
+            $request->validated('tag'),
             (string) JwtSubject::fromRequest($request),
         )));
     }

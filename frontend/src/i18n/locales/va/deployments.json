@@ -103,6 +103,7 @@
     "needsTag": "Primer s'etiqueta {{version}} com a {{tag}}.",
     "needsUnknownTag": "Primer cal etiquetar {{version}}: posa el número en lloc de X.Y.Z.",
     "database": "El que la versió actual va canviar en la base de dades no es desfà en tornar arrere.",
+    "production": "Desplega en producció. Abans es copia la seua base de dades. Mentre canvia, els avisos en directe i les tasques de fons es paren al voltant d’un minut.",
     "nextPush": "El pròxim canvi que entre en main tornarà a desplegar l'última versió.",
     "onItsWay": "{{version}} està de camí i es desplegarà damunt en acabar.",
     "byHand": "Des d’ací no es pot llançar ara mateix. Es fa amb estes ordres:",

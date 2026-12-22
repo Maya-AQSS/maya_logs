@@ -184,13 +184,13 @@ export function planChange(
   };
 }
 
-/** Cómo se puede lanzar un cambio desde aquí. `null`: solo a mano. A producción, de verdad, solo va algo etiquetado. */
+/** Cómo se puede lanzar un cambio desde aquí. `null`: solo a mano. A producción, de verdad, hay que saber con qué etiqueta va. */
 export function launchMode(
   service: DeploymentService,
   change: Change,
 ): DeploymentChangeMode | null {
   const mode = service.environments[change.environment]?.changes ?? null;
-  return mode === 'real' && change.needsTag ? null : mode;
+  return mode === 'real' && change.needsTag && change.tag === null ? null : mode;
 }
 
 export const actionOf = (change: Change): DeploymentAction =>

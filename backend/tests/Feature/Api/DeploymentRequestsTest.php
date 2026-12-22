@@ -61,9 +61,9 @@ function reportEnvironment(string $environment, array $service = [], array $newe
     ]))->assertNoContent();
 }
 
-function askChange(string $version = NEWEST, string $environment = 'dev', string $action = 'deploy'): TestResponse
+function askChange(string $version = NEWEST, string $environment = 'dev', string $action = 'deploy', ?string $tag = null): TestResponse
 {
-    return test()->postJson('/api/v1/deployments/maya-audit/requests', compact('environment', 'action', 'version'));
+    return test()->postJson('/api/v1/deployments/maya-audit/requests', compact('environment', 'action', 'version', 'tag'));
 }
 
 function claimAs(string $environment): TestResponse
@@ -169,19 +169,42 @@ it('only rehearses production from another environment, whatever its agent says'
 
     $this->getJson('/api/v1/deployments')->assertJsonPath('data.0.environments.prod.changes', 'rehearsal');
     // Sin etiqueta: en ensayo vale, para ver qué cambiaría.
-    askChange(environment: 'prod')->assertCreated()->assertJsonPath('data.rehearsal', true);
+    askChange(environment: 'prod')->assertCreated()->assertJsonPath('data.rehearsal', true)->assertJsonPath('data.tag', null);
 });
 
-it('takes to production only tagged versions that have been tested', function () {
+it('takes to production only versions that have been tested', function () {
     config(['deployments.environment' => 'prod']);
     reportEnvironment('dev', ['running_version' => NEWEST]);
     reportEnvironment('prod', ['running_version' => OLDEST]);
 
-    askChange(environment: 'prod')->assertUnprocessable();
     askChange('1.0.0', 'prod')->assertUnprocessable();
 
     reportEnvironment('dev');
-    askChange('1.0.0', 'prod')->assertCreated()->assertJsonPath('data.rehearsal', false);
+    askChange('1.0.0', 'prod', tag: 'v7.0.0')->assertCreated()
+        ->assertJsonPath('data.rehearsal', false)
+        ->assertJsonPath('data.tag', null);
+});
+
+it('publishes an untagged version with the number the user saw', function () {
+    config(['deployments.environment' => 'prod']);
+    reportEnvironment('dev', ['running_version' => NEWEST], ['next_version' => '1.1.0']);
+    reportEnvironment('prod');
+
+    askChange(environment: 'prod')->assertJsonPath('errors.version.0', __('deployments.tag_changed'));
+    askChange(environment: 'prod', tag: 'v1.0.1')->assertJsonPath('errors.version.0', __('deployments.tag_changed'));
+    askChange(environment: 'prod', tag: '1.1.0; rm -rf /')->assertJsonValidationErrors('tag');
+    askChange(environment: 'prod', tag: 'v1.1.0')->assertCreated()->assertJsonPath('data.tag', 'v1.1.0');
+
+    claimAs('prod')->assertJsonPath('data.version', NEWEST)->assertJsonPath('data.tag', 'v1.1.0')->assertJsonPath('data.rehearsal', false);
+});
+
+it('does not publish a version whose number is unknown', function () {
+    config(['deployments.environment' => 'prod']);
+    reportEnvironment('dev', ['running_version' => NEWEST]);
+    reportEnvironment('prod');
+
+    askChange(environment: 'prod', tag: 'v1.1.0')->assertJsonPath('errors.version.0', __('deployments.no_tag'));
+    expect(DeploymentRequest::count())->toBe(0);
 });
 
 it('goes back in production to a version that was there', function () {

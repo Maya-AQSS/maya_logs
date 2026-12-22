@@ -10,8 +10,12 @@ use Illuminate\Support\Collection;
 
 interface DeploymentRequestServiceInterface
 {
-    /** Apunta un cambio de versión, si se puede hacer, para que lo recoja el agente del entorno. */
-    public function request(string $service, string $environment, DeploymentAction $action, string $version, string $userId): DeploymentRequest;
+    /**
+     * Apunta un cambio de versión, si se puede hacer, para que lo recoja el agente del entorno.
+     *
+     * @param  string|null  $tag  la etiqueta que se le pondrá al subirla a producción, si aún no la tiene
+     */
+    public function request(string $service, string $environment, DeploymentAction $action, string $version, ?string $tag, string $userId): DeploymentRequest;
 
     /** Anula la que nadie ha recogido o avisa al agente de la que está en marcha. */
     public function cancel(int $id): DeploymentRequest;
