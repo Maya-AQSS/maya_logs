@@ -23,11 +23,13 @@ type Props = {
   name: DeploymentEnvironmentName;
   versions: DeploymentVersion[];
   seconds: number;
+  /** Ya hay un cambio en marcha en este entorno. */
+  busy: boolean;
   onChange: (version: DeploymentVersion, environment: DeploymentEnvironmentName) => void;
 };
 
 /** Lo que corre en un entorno, lo que viene de camino y a qué se puede cambiar. */
-export function EnvironmentCard({ service, name, versions, seconds, onChange }: Props) {
+export function EnvironmentCard({ service, name, versions, seconds, busy, onChange }: Props) {
   const { t, i18n } = useTranslation('deployments');
   const environment = service.environments[name];
 
@@ -59,6 +61,7 @@ export function EnvironmentCard({ service, name, versions, seconds, onChange }: 
   const errors = environment.errors_since_deploy ?? 0;
   const previous = previousVersion(versions, name);
   const promoted = name === 'prod' ? promotable(versions) : null;
+  const rehearsal = environment.changes === 'rehearsal';
   const canChange = Boolean(environment.commands?.deploy) && coming?.step !== name;
 
   return (
@@ -127,18 +130,27 @@ export function EnvironmentCard({ service, name, versions, seconds, onChange }: 
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {canChange && promoted && (
-          <Button size="sm" onClick={() => onChange(promoted, 'prod')}>
-            {promoted.tag || !promoted.next_version
-              ? t('actions.publish', { version: versionLabel(promoted.version) })
-              : t('actions.publishAs', {
-                  version: versionLabel(promoted.version),
-                  tag: `v${promoted.next_version}`,
-                })}
+          <Button size="sm" disabled={busy} onClick={() => onChange(promoted, 'prod')}>
+            {rehearsal
+              ? t('actions.rehearse', { version: versionLabel(promoted.version) })
+              : promoted.tag || !promoted.next_version
+                ? t('actions.publish', { version: versionLabel(promoted.version) })
+                : t('actions.publishAs', {
+                    version: versionLabel(promoted.version),
+                    tag: `v${promoted.next_version}`,
+                  })}
           </Button>
         )}
         {canChange && previous && (
-          <Button size="sm" variant="outline" onClick={() => onChange(previous, name)}>
-            {t('actions.goBack', { version: versionLabel(previous.version) })}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => onChange(previous, name)}
+          >
+            {t(rehearsal ? 'actions.rehearseBack' : 'actions.goBack', {
+              version: versionLabel(previous.version),
+            })}
           </Button>
         )}
         {url && (

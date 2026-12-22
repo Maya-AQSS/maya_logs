@@ -97,6 +97,7 @@ class DeploymentServiceResource extends JsonResource
             'components' => $state->details['components'] ?? [],
             'modules' => $state->details['modules'] ?? [],
             'commands' => $state->details['commands'] ?? null,
+            'changes' => $state->changeMode()?->value,
             'reported_at' => $state->reported_at->toIso8601String(),
         ];
     }

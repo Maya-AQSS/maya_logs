@@ -69,7 +69,10 @@
     "showDetails": "Ver detalles",
     "hideDetails": "Ocultar detalles",
     "viewRun": "Ver registro",
-    "viewLog": "Ver el registro completo en GitHub"
+    "viewLog": "Ver el registro completo en GitHub",
+    "rehearse": "Ensayar {{version}} en producción",
+    "rehearseBack": "Ensayar la vuelta a {{version}}",
+    "rehearseRow": "Ensayar en producción"
   },
   "details": {
     "title": "Réplicas, componentes e historial",
@@ -102,11 +105,17 @@
     "database": "Lo que la versión actual cambió en la base de datos no se deshace al volver atrás.",
     "nextPush": "El próximo cambio que entre en main volverá a desplegar la última versión.",
     "onItsWay": "{{version}} está en camino y se desplegará encima al terminar.",
-    "byHand": "Todavía no se puede lanzar desde aquí. Se hace con estos comandos:",
+    "byHand": "Desde aquí no se puede lanzar ahora mismo. Se hace con estos comandos:",
     "copy": "Copiar los comandos",
     "copied": "Copiados",
     "copyError": "No se han podido copiar: selecciónalos y cópialos a mano.",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "rehearsalSummary": "{{name}}: calcula qué cambiaría en producción al pasar de {{from}} a {{to}}. No se toca nada.",
+    "notAllowed": "No tienes permiso para lanzarlo desde aquí. Quien pueda hacerlo a mano usa estos comandos:",
+    "manual": "Hacerlo a mano",
+    "launch": "Poner {{version}}",
+    "rehearse": "Ensayar",
+    "cancel": "Cancelar"
   },
   "fields": {
     "version": "Versión",
@@ -127,5 +136,22 @@
     "deployed": "Desplegada",
     "failed": "Fallo",
     "recovered": "Recuperada"
+  },
+  "request": {
+    "rehearsal": "Ensayo: {{version}} en {{environment}}",
+    "pending": "Pedido. El servidor lo recoge en unos segundos.",
+    "running": "En marcha.",
+    "done": "Hecho.",
+    "failed": "Ha fallado.",
+    "cancelled": "Anulado.",
+    "cancelling": "Anulando…",
+    "cancel": "Anular",
+    "showLog": "Ver registro",
+    "hideLog": "Ocultar registro",
+    "noLog": "Aún no hay nada en el registro.",
+    "title": "Cambios pedidos desde aquí",
+    "empty": "Ninguno.",
+    "line": "{{version}} en {{environment}}",
+    "rehearsalLine": "{{version}} en {{environment}} (ensayo)"
   }
 }
