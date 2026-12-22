@@ -9,6 +9,7 @@ use App\Http\Middleware\AuthenticateDeploymentAgent;
 use App\Http\Requests\Api\ReportDeploymentsRequest;
 use App\Http\Resources\DeploymentEventResource;
 use App\Http\Resources\DeploymentServiceResource;
+use App\Http\Resources\DeploymentVersionResource;
 use App\Services\Contracts\DeploymentServiceInterface;
 use Illuminate\Http\JsonResponse;
 use Maya\Http\Concerns\RespondsWithEnvelope;
@@ -23,6 +24,12 @@ class DeploymentController extends Controller
     public function index(): JsonResponse
     {
         return $this->okData(DeploymentServiceResource::collection($this->deployments->overview()));
+    }
+
+    /** Las versiones de un servicio, la más nueva primero, con los pasos de cada una. */
+    public function versions(string $service): JsonResponse
+    {
+        return $this->okData(DeploymentVersionResource::collection($this->deployments->versions($service)));
     }
 
     /** Historial de un servicio en los dos entornos. */

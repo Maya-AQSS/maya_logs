@@ -59,13 +59,13 @@ it('is closed to people who can only see logs', function (string $path) {
     grantLogsPermission('logs.index');
 
     $this->getJson($path)->assertForbidden();
-})->with(['/api/v1/deployments', '/api/v1/deployments/maya-audit/events']);
+})->with(['/api/v1/deployments', '/api/v1/deployments/maya-audit/events', '/api/v1/deployments/maya-audit/versions']);
 
 it('opens with its own permission', function (string $path) {
     grantLogsPermission('deployments.index');
 
     $this->getJson($path)->assertOk();
-})->with(['/api/v1/deployments', '/api/v1/deployments/maya-audit/events']);
+})->with(['/api/v1/deployments', '/api/v1/deployments/maya-audit/events', '/api/v1/deployments/maya-audit/versions']);
 
 it('returns both environments and whether they run the same version', function () {
     grantLogsPermission('deployments.index');

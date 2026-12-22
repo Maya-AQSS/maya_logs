@@ -11,6 +11,8 @@ final readonly class DeploymentServiceDto
 {
     /**
      * @param  array<string, DeploymentEnvironmentDto>  $environments  por entorno (dev, prod)
+     * @param  array{version: DeploymentVersionDto, step: string}|null  $activity  lo que está en marcha
+     * @param  array{version: DeploymentVersionDto, step: string}|null  $failure  lo último que falló y sigue sin arreglar
      * @param  bool|null  $inSync  si los dos entornos corren la misma versión; null si falta alguno
      */
     public function __construct(
@@ -20,5 +22,7 @@ final readonly class DeploymentServiceDto
         public ?DeploymentRelease $release,
         public array $environments,
         public ?bool $inSync,
+        public ?array $activity = null,
+        public ?array $failure = null,
     ) {}
 }

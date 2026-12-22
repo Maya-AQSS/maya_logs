@@ -9,6 +9,8 @@ enum DeploymentStatus: string
 {
     case Ok = 'ok';
     case Running = 'running';
+    /** Le toca después de lo que está en marcha. */
+    case Waiting = 'waiting';
     case Failed = 'failed';
     case Unknown = 'unknown';
 
