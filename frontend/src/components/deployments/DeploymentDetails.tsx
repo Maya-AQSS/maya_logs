@@ -9,7 +9,7 @@ import type {
   DeploymentEvent,
   DeploymentService,
 } from '../../types/deployments';
-import { safeUrl } from './pipeline';
+import { safeUrl } from './versions';
 
 const useDeploymentEventsQuery = createDataHook<string, DeploymentEvent[]>({
   queryKey: (service) => ['deployments', service, 'events'],
@@ -57,7 +57,7 @@ function EnvironmentDetails({
     return (
       <Section title={t(`steps.${name}`)}>
         <p className="m-0 text-sm text-text-muted dark:text-text-dark-muted">
-          {t('notes.notDeployed')}
+          {t('environment.nobody')}
         </p>
       </Section>
     );
@@ -75,7 +75,7 @@ function EnvironmentDetails({
     ...(environment.deployed_by
       ? ([[t('fields.by'), environment.deployed_by]] as [string, ReactNode][])
       : []),
-    [t('fields.health'), t(`status.${environment.health}`)],
+    [t('fields.health'), t(`state.${environment.health}`)],
     [
       t('fields.replicas'),
       t('replicas', { ready: environment.replicas_ready, desired: environment.replicas_desired }),

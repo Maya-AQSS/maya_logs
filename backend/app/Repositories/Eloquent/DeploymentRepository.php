@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\DeploymentEventType;
 use App\Models\DeploymentEvent;
 use App\Models\DeploymentRelease;
 use App\Models\DeploymentState;
@@ -47,6 +48,14 @@ class DeploymentRepository implements DeploymentRepositoryInterface
         );
     }
 
+    public function deleteReleasesExcept(string $service, array $versions): void
+    {
+        DeploymentRelease::query()
+            ->where('service', $service)
+            ->whereNotIn('version', $versions)
+            ->delete();
+    }
+
     public function lastEvent(string $service, string $environment): ?DeploymentEvent
     {
         return DeploymentEvent::query()
@@ -66,16 +75,33 @@ class DeploymentRepository implements DeploymentRepositoryInterface
         return DeploymentState::query()->orderBy('kind')->orderBy('name')->get();
     }
 
-    public function latestReleases(): Collection
+    public function releases(?string $service = null): Collection
     {
-        // De más antigua a más reciente: al indexar por servicio queda la última. Las que no tienen fecha, primero.
+        // Las que no tienen fecha, al final.
         return DeploymentRelease::query()
+            ->when($service, fn ($query) => $query->where('service', $service))
             ->get()
-            ->sortBy(fn (DeploymentRelease $release): array => [
+            ->sortByDesc(fn (DeploymentRelease $release): array => [
                 $release->released_at?->getTimestamp() ?? 0,
                 $release->id,
             ])
-            ->keyBy('service');
+            ->values();
+    }
+
+    public function lastDeployments(?string $service = null): array
+    {
+        $last = [];
+        DeploymentEvent::query()
+            ->when($service, fn ($query) => $query->where('service', $service))
+            ->where('type', DeploymentEventType::Deployed)
+            ->whereNotNull('to_version')
+            ->orderBy('occurred_at')
+            ->get(['service', 'environment', 'to_version', 'occurred_at'])
+            ->each(function (DeploymentEvent $event) use (&$last): void {
+                $last[$event->service][$event->environment][$event->to_version] = $event->occurred_at;
+            });
+
+        return $last;
     }
 
     public function events(string $service, int $limit): Collection

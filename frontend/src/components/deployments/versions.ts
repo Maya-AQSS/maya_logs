@@ -1,0 +1,180 @@
+import type {
+  DeploymentEnvironmentName,
+  DeploymentService,
+  DeploymentStep,
+  DeploymentStepState,
+  DeploymentTiming,
+  DeploymentVersion,
+} from '../../types/deployments';
+
+/** Los pasos que se pintan, en el orden en que ocurren. El cambio y la etiqueta no son del servidor: salen de la versión. */
+export type StepId = 'commit' | 'image' | 'registry' | 'dev' | 'tag' | 'prod';
+
+const APP_STEPS: StepId[] = ['commit', 'image', 'registry', 'dev', 'tag', 'prod'];
+/** Odoo y la plataforma no llevan etiqueta: su versión es el commit de IaC que las hizo. */
+const OTHER_STEPS: StepId[] = ['image', 'registry', 'dev', 'prod'];
+
+export function stepIds(kind: DeploymentService['kind']): StepId[] {
+  return kind === 'app' ? APP_STEPS : OTHER_STEPS;
+}
+
+export const isInProgress = (state: DeploymentStepState | undefined): boolean =>
+  state === 'running' || state === 'waiting';
+
+/** El servidor ya solo admite https; aquí se comprueba otra vez antes de pintar un enlace. */
+export function safeUrl(url: string | null | undefined): string | null {
+  return url?.startsWith('https://') ? url : null;
+}
+
+/** `1.0.0` → `v1.0.0`; `0.0.0-main.17.g2153ae8` → `main.17`; lo demás, sin su digest. */
+export function versionLabel(version: string | null | undefined): string {
+  if (!version) return '-';
+  const plain = version.split('@')[0] ?? version;
+  if (/^\d+\.\d+\.\d+$/.test(plain)) return `v${plain}`;
+  return /^0\.0\.0-(main\.\d+)\.g[0-9a-f]+$/.exec(plain)?.[1] ?? plain;
+}
+
+/** Fecha corta con hora: puede haber varias versiones el mismo día. */
+export function shortDateTime(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
+}
+
+/** «AutoriCEED (maya_authorization)» → nombre y repositorio. */
+export function splitName(name: string): { name: string; repository: string | null } {
+  const match = /^(.*?)\s*\(([^)]+)\)$/.exec(name);
+  return match
+    ? { name: match[1] ?? name, repository: match[2] ?? null }
+    : { name, repository: null };
+}
+
+/** Avance de algo en marcha, de 0 a 95: nunca se da por acabado lo que no lo está. `null` si no se puede saber. */
+export function progress(timing: DeploymentTiming, secondsSince = 0): number | null {
+  if (timing.percent !== null) return timing.percent;
+  if (timing.elapsed_seconds === null || !timing.expected_seconds) return null;
+  return Math.min(
+    95,
+    Math.round((100 * (timing.elapsed_seconds + secondsSince)) / timing.expected_seconds),
+  );
+}
+
+export function stepState(version: DeploymentVersion, id: StepId): DeploymentStepState {
+  if (id === 'commit') return 'ok';
+  if (id === 'tag') return version.tag ? 'ok' : 'none';
+  return version.steps[id]?.state ?? 'none';
+}
+
+export function stepOf(version: DeploymentVersion, id: StepId): DeploymentStep | null {
+  return id === 'commit' || id === 'tag' ? null : version.steps[id];
+}
+
+/** El paso que merece verse abierto: lo que está en marcha o, si no hay nada, lo que falló en la versión más nueva. */
+export function focusStep(versions: DeploymentVersion[]): { version: string; step: StepId } | null {
+  const find = (list: DeploymentVersion[], state: DeploymentStepState) => {
+    for (const version of list) {
+      const step = APP_STEPS.find((id) => stepState(version, id) === state);
+      if (step) return { version: version.version, step };
+    }
+    return null;
+  };
+  return (
+    find(versions, 'running') ?? find(versions, 'waiting') ?? find(versions.slice(0, 1), 'failed')
+  );
+}
+
+/** La versión que está de camino a un entorno. A producción solo va lo que ya se está desplegando en ella. */
+export function incoming(
+  versions: DeploymentVersion[],
+  environment: DeploymentEnvironmentName,
+): { version: DeploymentVersion; step: StepId } | null {
+  const steps: StepId[] = environment === 'dev' ? ['image', 'registry', 'dev'] : ['prod'];
+  for (const version of versions) {
+    if (!isInProgress(version.steps[environment]?.state)) continue;
+    const step =
+      steps.find((id) => stepState(version, id) === 'running') ??
+      steps.find((id) => stepState(version, id) === 'waiting');
+    if (step) return { version, step };
+  }
+  return null;
+}
+
+export const currentIndex = (
+  versions: DeploymentVersion[],
+  environment: DeploymentEnvironmentName,
+): number => versions.findIndex((version) => version.steps[environment]?.current);
+
+/**
+ * Si una versión se puede poner en un entorno: en desarrollo, cualquiera cuya imagen exista; en producción, la que
+ * corre bien en desarrollo o una que ya estuvo en producción (D79).
+ */
+export function canDeploy(
+  version: DeploymentVersion,
+  environment: DeploymentEnvironmentName,
+): boolean {
+  const { image, dev, prod } = version.steps;
+  const target = version.steps[environment];
+  if (!target || target.current || isInProgress(target.state)) return false;
+  if (environment === 'dev') return image.state === 'ok';
+  return (dev?.current === true && dev.state === 'ok') || prod?.state === 'past';
+}
+
+/** La versión a la que se volvería: la primera más antigua que la actual que se puede poner. */
+export function previousVersion(
+  versions: DeploymentVersion[],
+  environment: DeploymentEnvironmentName,
+): DeploymentVersion | null {
+  const index = currentIndex(versions, environment);
+  if (index < 0) return null;
+  return versions.slice(index + 1).find((version) => canDeploy(version, environment)) ?? null;
+}
+
+/** La que corre bien en desarrollo, si es más nueva que la de producción. */
+export function promotable(versions: DeploymentVersion[]): DeploymentVersion | null {
+  const dev = currentIndex(versions, 'dev');
+  const prod = currentIndex(versions, 'prod');
+  const version = versions[dev];
+  return version && (prod < 0 || dev < prod) && canDeploy(version, 'prod') ? version : null;
+}
+
+export type Change = {
+  environment: DeploymentEnvironmentName;
+  version: DeploymentVersion;
+  /** La etiqueta con la que llega a producción; `null` si aún no se sabe qué número le toca. */
+  tag: string | null;
+  /** Hay que crear la etiqueta antes. */
+  needsTag: boolean;
+  /** Es más antigua que la que corre. */
+  goesBack: boolean;
+  commands: string | null;
+};
+
+/** Qué supone poner una versión en un entorno, y los comandos para hacerlo a mano. */
+export function planChange(
+  service: DeploymentService,
+  versions: DeploymentVersion[],
+  version: DeploymentVersion,
+  environment: DeploymentEnvironmentName,
+): Change {
+  const templates = service.environments[environment]?.commands;
+  const needsTag = environment === 'prod' && version.tag === null;
+  const number = needsTag ? version.next_version : version.version;
+  const index = currentIndex(versions, environment);
+  const fill = (template: string) =>
+    template
+      .replaceAll('{version}', number ?? 'X.Y.Z')
+      .replaceAll('{tag}', version.tag ?? `v${number ?? 'X.Y.Z'}`)
+      .replaceAll('{commit}', version.commit ?? '');
+  const parts = [needsTag ? templates?.tag : null, templates?.deploy].filter(
+    (part): part is string => Boolean(part),
+  );
+
+  return {
+    environment,
+    version,
+    tag: version.tag ?? (number && needsTag ? `v${number}` : null),
+    needsTag,
+    goesBack: index >= 0 && versions.indexOf(version) > index,
+    commands: parts.length > 0 ? parts.map((part) => fill(part).trim()).join('\n\n') : null,
+  };
+}

@@ -77,6 +77,7 @@ Route::prefix('v1')->group(function () {
 
                 // Panel de despliegues
                 Route::get('/deployments', [DeploymentController::class, 'index'])->middleware('permission:deployments.index');
+                Route::get('/deployments/{service}/versions', [DeploymentController::class, 'versions'])->where('service', '[a-z0-9-]+')->middleware('permission:deployments.index');
                 Route::get('/deployments/{service}/events', [DeploymentController::class, 'events'])->where('service', '[a-z0-9-]+')->middleware('permission:deployments.index');
 
                 // Comments (shallow): update / delete por id

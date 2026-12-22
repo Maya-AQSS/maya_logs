@@ -4,6 +4,11 @@ export type DeploymentStatus = 'ok' | 'running' | 'failed' | 'unknown';
 
 export type DeploymentEnvironmentName = 'dev' | 'prod';
 
+/** Por dónde va una versión en un paso. `past`: corrió en ese entorno y ahora corre otra. */
+export type DeploymentStepState = 'ok' | 'running' | 'waiting' | 'failed' | 'past' | 'none';
+
+export type DeploymentStepName = 'image' | 'registry' | DeploymentEnvironmentName;
+
 export type DeploymentKind = 'app' | 'odoo' | 'platform';
 
 /** Última versión publicada de un servicio. Sin etiqueta: una imagen hecha desde `main`. */
@@ -51,6 +56,8 @@ export type DeploymentEnvironment = {
   errors_since_deploy: number | null;
   components: DeploymentComponent[];
   modules: DeploymentModule[];
+  /** Cómo cambiar la versión a mano, con {version}, {tag} y {commit}. Sin ellos, se cambia desde IaC. */
+  commands: { deploy?: string | null; tag?: string | null } | null;
   reported_at: string;
 };
 
@@ -60,8 +67,62 @@ export type DeploymentService = {
   kind: DeploymentKind;
   /** Si los dos entornos corren la misma versión; `null` si falta alguno. */
   in_sync: boolean | null;
+  /** Lo que está en marcha ahora. */
+  activity: DeploymentHighlight | null;
+  /** Lo último que falló y sigue sin arreglar. */
+  failure: DeploymentHighlight | null;
   release: DeploymentRelease | null;
   environments: Record<DeploymentEnvironmentName, DeploymentEnvironment | null>;
+};
+
+/** Lo que ha tardado un paso o, si está en marcha, lo que lleva; y lo que se espera que tarde. */
+export type DeploymentTiming = {
+  elapsed_seconds: number | null;
+  expected_seconds: number | null;
+  /** Avance medido por el agente. Si falta, sale de los dos anteriores. */
+  percent: number | null;
+};
+
+export type DeploymentHighlight = DeploymentTiming & {
+  version: string;
+  step: DeploymentStepName;
+  state: DeploymentStepState;
+};
+
+export type DeploymentSubstep = {
+  name: string;
+  status: DeploymentStatus | 'waiting';
+  seconds: number | null;
+  expected_seconds: number | null;
+};
+
+export type DeploymentStep = DeploymentTiming & {
+  state: DeploymentStepState;
+  /** Es la versión que corre en ese entorno. */
+  current: boolean;
+  at: string | null;
+  url: string | null;
+  message: string | null;
+  steps: DeploymentSubstep[];
+};
+
+/** Una versión con su recorrido. La etiqueta y la imagen de `main` de un mismo commit son la misma. */
+export type DeploymentVersion = {
+  version: string;
+  aliases: string[];
+  tag: string | null;
+  /** La que le tocaría al etiquetarla. */
+  next_version: string | null;
+  commit: string | null;
+  title: string | null;
+  released_at: string | null;
+  steps: {
+    image: DeploymentStep;
+    registry: DeploymentStep;
+    /** `null` si nadie informa de ese entorno. */
+    dev: DeploymentStep | null;
+    prod: DeploymentStep | null;
+  };
 };
 
 export type DeploymentEvent = {

@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\Dtos\DeploymentEnvironmentDto;
 use App\Dtos\DeploymentServiceDto;
+use App\Dtos\DeploymentVersionDto;
 use App\Models\DeploymentRelease;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,11 +23,36 @@ class DeploymentServiceResource extends JsonResource
             'name' => $dto->name,
             'kind' => $dto->kind,
             'in_sync' => $dto->inSync,
+            'activity' => $this->highlight($dto->activity),
+            'failure' => $this->highlight($dto->failure),
             'release' => $dto->release === null ? null : $this->release($dto->release),
             'environments' => [
                 'dev' => $this->environment($dto->environments['dev'] ?? null),
                 'prod' => $this->environment($dto->environments['prod'] ?? null),
             ],
+        ];
+    }
+
+    /**
+     * Un paso de una versión, sin el detalle de los suyos: para el estado del servicio en la lista.
+     *
+     * @param  array{version: DeploymentVersionDto, step: string}|null  $highlight
+     * @return array<string, mixed>|null
+     */
+    private function highlight(?array $highlight): ?array
+    {
+        if ($highlight === null) {
+            return null;
+        }
+        $step = $highlight['version']->steps()[$highlight['step']];
+
+        return [
+            'version' => $highlight['version']->release->version,
+            'step' => $highlight['step'],
+            'state' => $step->state->value,
+            'elapsed_seconds' => $step->elapsedSeconds,
+            'expected_seconds' => $step->expectedSeconds,
+            'percent' => $step->percent,
         ];
     }
 
@@ -70,6 +96,7 @@ class DeploymentServiceResource extends JsonResource
             'errors_since_deploy' => $dto->errorsSinceDeploy,
             'components' => $state->details['components'] ?? [],
             'modules' => $state->details['modules'] ?? [],
+            'commands' => $state->details['commands'] ?? null,
             'reported_at' => $state->reported_at->toIso8601String(),
         ];
     }

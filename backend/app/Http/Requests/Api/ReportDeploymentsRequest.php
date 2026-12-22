@@ -24,6 +24,23 @@ class ReportDeploymentsRequest extends FormRequest
         // Solo https: el panel los pinta como enlaces.
         $url = ['nullable', 'string', 'max:500', 'url:https'];
         $replicas = ['required', 'integer', 'min:0', 'max:1000'];
+        $seconds = ['nullable', 'integer', 'min:0', 'max:1000000'];
+        $percent = ['nullable', 'integer', 'min:0', 'max:100'];
+        $command = ['nullable', 'string', 'max:4000'];
+        $steps = fn (string $stage): array => [
+            "{$stage}.status" => ["required_with:{$stage}", Rule::enum(DeploymentStatus::class)],
+            "{$stage}.url" => $url,
+            "{$stage}.started_at" => ['nullable', 'date'],
+            "{$stage}.seconds" => $seconds,
+            "{$stage}.expected_seconds" => $seconds,
+            "{$stage}.percent" => $percent,
+            "{$stage}.steps" => ['sometimes', 'array', 'max:40'],
+            "{$stage}.steps.*.name" => ['required', 'string', 'max:120'],
+            "{$stage}.steps.*.status" => ['required', Rule::enum(DeploymentStatus::class)],
+            "{$stage}.steps.*.started_at" => ['nullable', 'date'],
+            "{$stage}.steps.*.seconds" => $seconds,
+            "{$stage}.steps.*.expected_seconds" => $seconds,
+        ];
 
         return [
             'services' => ['required_without:releases', 'array', 'max:50'],
@@ -50,7 +67,18 @@ class ReportDeploymentsRequest extends FormRequest
             'services.*.modules.*.ref' => ['nullable', 'string', 'max:190'],
             'services.*.modules.*.commit' => $commit,
 
-            'releases' => ['sometimes', 'array', 'max:100'],
+            'services.*.history' => ['sometimes', 'array', 'max:20'],
+            'services.*.history.*.version' => ['required', 'string', 'max:190'],
+            'services.*.history.*.deployed_at' => ['nullable', 'date'],
+            'services.*.history.*.status' => ['required', Rule::enum(DeploymentStatus::class)],
+            'services.*.rollout' => ['sometimes', 'array'],
+            'services.*.rollout.version' => ['required_with:services.*.rollout', 'string', 'max:190'],
+            ...$steps('services.*.rollout'),
+            'services.*.commands' => ['sometimes', 'array'],
+            'services.*.commands.deploy' => $command,
+            'services.*.commands.tag' => $command,
+
+            'releases' => ['sometimes', 'array', 'max:200'],
             'releases.*.service' => $service,
             'releases.*.version' => ['required', 'string', 'max:190'],
             'releases.*.tag' => ['nullable', 'string', 'max:190'],
@@ -59,6 +87,12 @@ class ReportDeploymentsRequest extends FormRequest
             'releases.*.image_status' => $status,
             'releases.*.image_url' => $url,
             'releases.*.registry_status' => $status,
+            'releases.*.title' => ['nullable', 'string', 'max:200'],
+            'releases.*.next_version' => ['nullable', 'string', 'max:40'],
+            'releases.*.stages' => ['sometimes', 'array:image,registry,dev'],
+            ...$steps('releases.*.stages.image'),
+            ...$steps('releases.*.stages.registry'),
+            ...$steps('releases.*.stages.dev'),
         ];
     }
 }
