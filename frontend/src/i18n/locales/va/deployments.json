@@ -1,0 +1,72 @@
+{
+  "title": "Desplegaments",
+  "subtitle": "Quina versió hi ha de cada servei i com està en desenvolupament i en producció",
+  "loading": "Carregant desplegaments…",
+  "loadError": "No s'han pogut carregar els desplegaments: {{message}}",
+  "empty": {
+    "title": "Encara no hi ha dades",
+    "description": "Cap servidor ha informat encara dels seus desplegaments."
+  },
+  "kinds": {
+    "app": "Aplicacions",
+    "odoo": "Odoo",
+    "platform": "Plataforma"
+  },
+  "steps": {
+    "tag": "Etiqueta",
+    "image": "Imatge",
+    "registry": "Registry",
+    "dev": "Desenvolupament",
+    "prod": "Producció"
+  },
+  "status": {
+    "ok": "Bé",
+    "running": "En marxa",
+    "failed": "Ha fallat",
+    "unknown": "Sense dades"
+  },
+  "notes": {
+    "noTag": "Sense etiqueta",
+    "stale": "El servidor no informa",
+    "notDeployed": "Sense desplegar",
+    "pending": "Falta desplegar l'última",
+    "drift": "No és la versió apuntada",
+    "otherVersion": "Diferent de desenvolupament"
+  },
+  "summary": {
+    "ok": "Tot en ordre: cap desplegament ha fallat ni està en marxa.",
+    "failed": "Hi ha alguna cosa que falla en: {{names}}.",
+    "running": "En marxa: {{names}}.",
+    "silent": "{{environment}}: el servidor ha deixat d'informar. El que es veu d'eixe entorn és l'últim que es va saber."
+  },
+  "badges": {
+    "differs": "Producció té una altra versió",
+    "errors_one": "{{count}} error greu des del desplegament",
+    "errors_other": "{{count}} errors greus des del desplegament"
+  },
+  "actions": {
+    "showDetails": "Veure detalls",
+    "hideDetails": "Amagar detalls",
+    "viewRun": "Veure registre"
+  },
+  "fields": {
+    "version": "Versió",
+    "expected": "Versió apuntada",
+    "since": "Des de",
+    "by": "Llançat per",
+    "health": "Salut",
+    "replicas": "Rèpliques",
+    "errors": "Errors greus des d'aleshores",
+    "reported": "Últim informe",
+    "components": "Components",
+    "modules": "Mòduls"
+  },
+  "replicas": "{{ready}} de {{desired}}",
+  "history": {
+    "title": "Historial",
+    "empty": "Sense moviments.",
+    "deployed": "Desplegada",
+    "failed": "Fallada",
+    "recovered": "Recuperada"
+  }
+}

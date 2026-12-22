@@ -1,6 +1,7 @@
 export { ArchivedLogDetailPage } from './ArchivedLogDetailPage';
 export { ArchivedLogsPage } from './ArchivedLogsPage';
 export { DashboardPage } from './DashboardPage';
+export { DeploymentsPage } from './DeploymentsPage';
 export { ErrorCodeCreatePage } from './ErrorCodeCreatePage';
 export { ErrorCodeDetailPage } from './ErrorCodeDetailPage';
 export { ErrorCodesPage } from './ErrorCodesPage';
