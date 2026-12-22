@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   deploymentEnvironment,
+  deploymentRequest,
   deploymentService,
   deploymentStep,
   deploymentVersion,
 } from '../../test/deployments';
 import {
+  actionOf,
   canDeploy,
   focusStep,
   incoming,
+  launchMode,
+  permissionOf,
   planChange,
   previousVersion,
   progress,
@@ -18,6 +22,7 @@ import {
   stepIds,
   stepState,
   versionLabel,
+  visibleRequest,
 } from './versions';
 
 const running = deploymentStep({ current: true });
@@ -190,5 +195,44 @@ describe('planChange', () => {
     });
 
     expect(planChange(odoo, versions, v100, 'dev').commands).toBeNull();
+  });
+});
+
+describe('lanzar un cambio desde aquí', () => {
+  const service = (changes: 'real' | 'rehearsal' | null) =>
+    deploymentService({
+      environments: {
+        dev: deploymentEnvironment({ changes }),
+        prod: deploymentEnvironment({ changes }),
+      },
+    });
+  const plan = (version: typeof v100, environment: 'dev' | 'prod') =>
+    planChange(service('real'), versions, version, environment);
+
+  it('solo si el servidor lo admite', () => {
+    expect(launchMode(service(null), plan(v100, 'dev'))).toBeNull();
+    expect(launchMode(service('real'), plan(v100, 'dev'))).toBe('real');
+  });
+
+  it('sin etiqueta no sube a producción, pero se puede ensayar', () => {
+    expect(launchMode(service('real'), plan(main17, 'prod'))).toBeNull();
+    expect(launchMode(service('rehearsal'), plan(main17, 'prod'))).toBe('rehearsal');
+    expect(launchMode(service('real'), plan(v090, 'prod'))).toBe('real');
+  });
+
+  it('pide un permiso para subir y otro para volver atrás', () => {
+    expect(permissionOf(actionOf(plan(main17, 'prod')))).toBe('deployments.promote');
+    expect(permissionOf(actionOf(plan(v090, 'prod')))).toBe('deployments.rollback');
+  });
+
+  it('enseña el último mientras está en marcha y una hora más', () => {
+    const now = Date.parse('2026-12-22T12:00:00Z');
+    const at = (finished_at: string | null) =>
+      deploymentRequest({ status: finished_at ? 'done' : 'running', finished_at });
+
+    expect(visibleRequest([], now)).toBeNull();
+    expect(visibleRequest([at(null)], now)).not.toBeNull();
+    expect(visibleRequest([at('2026-12-22T11:30:00Z')], now)).not.toBeNull();
+    expect(visibleRequest([at('2026-12-22T10:30:00Z'), at(null)], now)).toBeNull();
   });
 });

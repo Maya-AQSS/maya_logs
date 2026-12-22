@@ -9,6 +9,9 @@ export type DeploymentStepState = 'ok' | 'running' | 'waiting' | 'failed' | 'pas
 
 export type DeploymentStepName = 'image' | 'registry' | DeploymentEnvironmentName;
 
+/** Qué hace el servidor de un entorno con lo que se le pide desde aquí. En ensayo solo calcula qué cambiaría. */
+export type DeploymentChangeMode = 'real' | 'rehearsal';
+
 export type DeploymentKind = 'app' | 'odoo' | 'platform';
 
 /** Última versión publicada de un servicio. Sin etiqueta: una imagen hecha desde `main`. */
@@ -58,6 +61,8 @@ export type DeploymentEnvironment = {
   modules: DeploymentModule[];
   /** Cómo cambiar la versión a mano, con {version}, {tag} y {commit}. Sin ellos, se cambia desde IaC. */
   commands: { deploy?: string | null; tag?: string | null } | null;
+  /** `null` si ahora mismo no admite cambios desde aquí. */
+  changes: DeploymentChangeMode | null;
   reported_at: string;
 };
 
@@ -134,4 +139,29 @@ export type DeploymentEvent = {
   url: string | null;
   message: string | null;
   occurred_at: string;
+};
+
+export type DeploymentAction = 'deploy' | 'rollback';
+
+export type DeploymentRequestStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+
+/** Un cambio de versión pedido desde el panel. */
+export type DeploymentRequest = {
+  id: number;
+  service: string;
+  environment: DeploymentEnvironmentName;
+  action: DeploymentAction;
+  version: string;
+  from_version: string | null;
+  rehearsal: boolean;
+  status: DeploymentRequestStatus;
+  requested_by: string | null;
+  message: string | null;
+  url: string | null;
+  cancel_requested: boolean;
+  created_at: string;
+  finished_at: string | null;
+  elapsed_seconds: number;
+  /** Solo al pedir uno. */
+  log?: string | null;
 };

@@ -142,6 +142,7 @@ class DeploymentService implements DeploymentServiceInterface
                 'history' => $report['history'] ?? [],
                 'rollout' => $report['rollout'] ?? null,
                 'commands' => $report['commands'] ?? null,
+                'changes' => $report['changes'] ?? null,
             ],
             'reported_at' => $now,
         ]);
@@ -193,7 +194,7 @@ class DeploymentService implements DeploymentServiceInterface
 
     private function environment(DeploymentState $state): DeploymentEnvironmentDto
     {
-        $stale = $state->reported_at->addSeconds((int) config('deployments.stale_after_seconds'))->isPast();
+        $stale = $state->isStale();
         $countsErrors = $state->environment === config('deployments.environment') && $state->deployed_at !== null;
 
         return new DeploymentEnvironmentDto(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\DeploymentChangeMode;
 use App\Enums\DeploymentStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -77,6 +78,7 @@ class ReportDeploymentsRequest extends FormRequest
             'services.*.commands' => ['sometimes', 'array'],
             'services.*.commands.deploy' => $command,
             'services.*.commands.tag' => $command,
+            'services.*.changes' => ['nullable', Rule::enum(DeploymentChangeMode::class)],
 
             'releases' => ['sometimes', 'array', 'max:200'],
             'releases.*.service' => $service,

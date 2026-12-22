@@ -1,5 +1,10 @@
+import { LOGS_PERMISSIONS } from '../../permissions';
 import type {
+  DeploymentAction,
+  DeploymentChangeMode,
   DeploymentEnvironmentName,
+  DeploymentRequest,
+  DeploymentRequestStatus,
   DeploymentService,
   DeploymentStep,
   DeploymentStepState,
@@ -177,4 +182,48 @@ export function planChange(
     goesBack: index >= 0 && versions.indexOf(version) > index,
     commands: parts.length > 0 ? parts.map((part) => fill(part).trim()).join('\n\n') : null,
   };
+}
+
+/** Cómo se puede lanzar un cambio desde aquí. `null`: solo a mano. A producción, de verdad, solo va algo etiquetado. */
+export function launchMode(
+  service: DeploymentService,
+  change: Change,
+): DeploymentChangeMode | null {
+  const mode = service.environments[change.environment]?.changes ?? null;
+  return mode === 'real' && change.needsTag ? null : mode;
+}
+
+export const actionOf = (change: Change): DeploymentAction =>
+  change.goesBack ? 'rollback' : 'deploy';
+
+export const permissionOf = (action: DeploymentAction): string =>
+  action === 'rollback'
+    ? LOGS_PERMISSIONS.deploymentsRollback
+    : LOGS_PERMISSIONS.deploymentsPromote;
+
+export const isOpenRequest = (request: DeploymentRequest | undefined): boolean =>
+  request?.status === 'pending' || request?.status === 'running';
+
+const REQUEST_MARKS: Record<DeploymentRequestStatus, DeploymentStepState> = {
+  pending: 'waiting',
+  running: 'running',
+  done: 'ok',
+  failed: 'failed',
+  cancelled: 'none',
+};
+
+export const requestMark = (status: DeploymentRequestStatus): DeploymentStepState =>
+  REQUEST_MARKS[status];
+
+const REQUEST_VISIBLE_MS = 60 * 60 * 1000;
+
+/** El último cambio pedido, mientras está en marcha y durante la hora siguiente. */
+export function visibleRequest(
+  requests: DeploymentRequest[],
+  now = Date.now(),
+): DeploymentRequest | null {
+  const [latest] = requests;
+  if (!latest) return null;
+  const finished = latest.finished_at ? new Date(latest.finished_at).getTime() : now;
+  return isOpenRequest(latest) || now - finished < REQUEST_VISIBLE_MS ? latest : null;
 }

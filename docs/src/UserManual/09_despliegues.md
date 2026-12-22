@@ -11,7 +11,9 @@ uno se ve lo que corre en cada entorno y, debajo, sus versiones, de la más nuev
 pasos en el orden en que ocurren: cambio, imagen, registry, desarrollo, etiqueta y producción. Odoo y los servicios de la
 plataforma no llevan ni cambio ni etiqueta.
 
-Desde aquí todavía no se lanza nada: los botones explican qué va a pasar y dan los comandos para hacerlo.
+Los cambios de versión se piden aquí y los hace el servidor de cada entorno, que recoge la petición en unos segundos. Desde el
+panel de desarrollo, producción solo se ensaya: se calcula qué cambiaría y no se toca nada. Si un servidor no admite cambios en
+ese momento, el botón explica qué va a pasar y da los comandos para hacerlo a mano.
 
 Un agente en el servidor de cada entorno envía la información: cada 30 segundos o cada minuto y, mientras hay algo en
 marcha, cada 10 segundos. La pantalla se actualiza sola.
@@ -44,12 +46,24 @@ poner otra versión.
 - «Volver a…» y «Poner en desarrollo»: cambian la versión de un entorno. A desarrollo puede ir cualquiera que tenga imagen.
 - «Publicar… como…» y «Poner en producción»: a producción solo van la que corre en desarrollo y las que ya estuvieron en
   producción. Si aún no tiene etiqueta, se le pone antes.
-- «Ver detalles»: réplicas, componentes, módulos de Odoo e historial del servicio.
+- «Ensayar en producción»: enseña qué cambiaría al poner esa versión, sin ponerla. Aquí vale también una sin etiqueta.
+- «Anular»: para un cambio pedido. En desarrollo, solo hasta que empieza a desplegarse: cortarlo a medias dejaría la
+  aplicación bloqueada. Si ya ha empezado, se espera a que acabe y se vuelve a la versión anterior.
+- «Ver detalles»: réplicas, componentes, módulos de Odoo, cambios pedidos (quién y cómo acabaron) e historial del servicio.
 - «Ver registro»: abre la ejecución que construyó o desplegó la versión.
 
 Al volver atrás, lo que la versión actual cambió en la base de datos no se deshace. Y el próximo cambio que entre en `main`
 vuelve a poner en desarrollo la última versión.
 
-## Permiso
+En cada entorno hay un solo cambio a la vez. Si el servidor no lo recoge en dos minutos se da por fallido y no se hace: no se
+ejecuta más tarde por sorpresa.
 
-`deployments.index`. Lo tiene el rol de administración.
+## Permisos
+
+| Permiso | Deja |
+|---|---|
+| `deployments.index` | Ver los despliegues y los comandos |
+| `deployments.promote` | Pedir una versión más nueva que la que corre |
+| `deployments.rollback` | Pedir la vuelta a una anterior |
+
+Los tres los tiene el rol de administración. Anula un cambio quien podría haberlo pedido.

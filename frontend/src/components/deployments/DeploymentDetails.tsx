@@ -9,7 +9,9 @@ import type {
   DeploymentEvent,
   DeploymentService,
 } from '../../types/deployments';
-import { safeUrl } from './versions';
+import { StatusMark } from './StatusMark';
+import { useDeploymentRequestsQuery } from './useDeploymentRequests';
+import { requestMark, safeUrl, versionLabel } from './versions';
 
 const useDeploymentEventsQuery = createDataHook<string, DeploymentEvent[]>({
   queryKey: (service) => ['deployments', service, 'events'],
@@ -28,7 +30,10 @@ export function DeploymentDetails({ service }: { service: DeploymentService }) {
     <div className="grid gap-6 lg:grid-cols-3">
       <EnvironmentDetails name="dev" environment={service.environments.dev} />
       <EnvironmentDetails name="prod" environment={service.environments.prod} />
-      <History service={service.service} />
+      <div className="flex min-w-0 flex-col gap-6">
+        <Requests service={service.service} />
+        <History service={service.service} />
+      </div>
     </div>
   );
 }
@@ -189,6 +194,42 @@ function History({ service }: { service: string }) {
               )}
             </span>
             {event.message && <span className="block text-xs">{event.message}</span>}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** Quién ha pedido cada cambio desde el panel y cómo acabó. */
+function Requests({ service }: { service: string }) {
+  const { t } = useTranslation('deployments');
+  const query = useDeploymentRequestsQuery(service);
+
+  return (
+    <Section title={t('request.title')}>
+      {query.isError && <Alert tone="danger">{query.error.message}</Alert>}
+      {query.data?.length === 0 && (
+        <p className="m-0 text-sm text-text-muted dark:text-text-dark-muted">
+          {t('request.empty')}
+        </p>
+      )}
+      <ul className="m-0 list-none space-y-2 p-0 text-sm">
+        {query.data?.map((request) => (
+          <li key={request.id} className="flex items-start gap-2">
+            <StatusMark state={requestMark(request.status)} size="sm" />
+            <span className="min-w-0">
+              {t(request.rehearsal ? 'request.rehearsalLine' : 'request.line', {
+                version: versionLabel(request.version),
+                environment: t(`steps.${request.environment}`),
+              })}
+              <span className="block text-xs text-text-muted dark:text-text-dark-muted">
+                {[request.requested_by, formatDateTime(request.created_at)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              {request.message && <span className="block text-xs">{request.message}</span>}
+            </span>
           </li>
         ))}
       </ul>
