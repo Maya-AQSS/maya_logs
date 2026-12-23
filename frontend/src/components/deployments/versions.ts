@@ -3,6 +3,7 @@ import type {
   DeploymentAction,
   DeploymentChangeMode,
   DeploymentEnvironmentName,
+  DeploymentReleaseModule,
   DeploymentRequest,
   DeploymentRequestStatus,
   DeploymentService,
@@ -15,12 +16,12 @@ import type {
 /** Los pasos que se pintan, en el orden en que ocurren. El cambio y la etiqueta no son del servidor: salen de la versión. */
 export type StepId = 'commit' | 'image' | 'registry' | 'dev' | 'tag' | 'prod';
 
-const APP_STEPS: StepId[] = ['commit', 'image', 'registry', 'dev', 'tag', 'prod'];
-/** Odoo y la plataforma no llevan etiqueta: su versión es el commit de IaC que las hizo. */
-const OTHER_STEPS: StepId[] = ['image', 'registry', 'dev', 'prod'];
+const ALL_STEPS: StepId[] = ['commit', 'image', 'registry', 'dev', 'tag', 'prod'];
+/** La plataforma no se construye ni lleva etiqueta: su versión se cambia en IaC. */
+const PLATFORM_STEPS: StepId[] = ['image', 'registry', 'dev', 'prod'];
 
 export function stepIds(kind: DeploymentService['kind']): StepId[] {
-  return kind === 'app' ? APP_STEPS : OTHER_STEPS;
+  return kind === 'platform' ? PLATFORM_STEPS : ALL_STEPS;
 }
 
 export const isInProgress = (state: DeploymentStepState | undefined): boolean =>
@@ -64,9 +65,24 @@ export function progress(timing: DeploymentTiming, secondsSince = 0): number | n
   );
 }
 
+/** Los módulos de una versión de Odoo a los que les falta la etiqueta. */
+export const missingModules = (version: DeploymentVersion): DeploymentReleaseModule[] =>
+  (version.modules ?? [])
+    .filter((module) => !module.published)
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+
+/** Lo que hay que etiquetar para publicarla, igual que lo calcula el servidor. Vacío si no falta nada; `null` si no se sabe. */
+export function missingTags(version: DeploymentVersion): string | null {
+  if (version.tag) return '';
+  if (!version.modules) return version.next_version ? `v${version.next_version}` : null;
+  return missingModules(version)
+    .map((module) => `${module.name} v${module.version}`)
+    .join(', ');
+}
+
 export function stepState(version: DeploymentVersion, id: StepId): DeploymentStepState {
   if (id === 'commit') return 'ok';
-  if (id === 'tag') return version.tag ? 'ok' : 'none';
+  if (id === 'tag') return missingTags(version) === '' ? 'ok' : 'none';
   return version.steps[id]?.state ?? 'none';
 }
 
@@ -78,7 +94,7 @@ export function stepOf(version: DeploymentVersion, id: StepId): DeploymentStep |
 export function focusStep(versions: DeploymentVersion[]): { version: string; step: StepId } | null {
   const find = (list: DeploymentVersion[], state: DeploymentStepState) => {
     for (const version of list) {
-      const step = APP_STEPS.find((id) => stepState(version, id) === state);
+      const step = ALL_STEPS.find((id) => stepState(version, id) === state);
       if (step) return { version: version.version, step };
     }
     return null;
@@ -145,7 +161,7 @@ export function promotable(versions: DeploymentVersion[]): DeploymentVersion | n
 export type Change = {
   environment: DeploymentEnvironmentName;
   version: DeploymentVersion;
-  /** La etiqueta con la que llega a producción; `null` si aún no se sabe qué número le toca. */
+  /** La etiqueta con la que llega a producción; `null` si aún no se sabe qué número le toca. En Odoo, una por módulo. */
   tag: string | null;
   /** Hay que crear la etiqueta antes. */
   needsTag: boolean;
@@ -162,26 +178,55 @@ export function planChange(
   environment: DeploymentEnvironmentName,
 ): Change {
   const templates = service.environments[environment]?.commands;
-  const needsTag = environment === 'prod' && version.tag === null;
-  const number = needsTag ? version.next_version : version.version;
+  const missing = missingTags(version);
+  // Lo que ya estuvo en producción se publicó en su día, aunque hoy no conste su etiqueta.
+  const needsTag = environment === 'prod' && version.steps.prod?.state !== 'past' && missing !== '';
   const index = currentIndex(versions, environment);
-  const fill = (template: string) =>
-    template
-      .replaceAll('{version}', number ?? 'X.Y.Z')
-      .replaceAll('{tag}', version.tag ?? `v${number ?? 'X.Y.Z'}`)
-      .replaceAll('{commit}', version.commit ?? '');
-  const parts = [needsTag ? templates?.tag : null, templates?.deploy].filter(
-    (part): part is string => Boolean(part),
-  );
+  const goesBack = index >= 0 && versions.indexOf(version) > index;
 
   return {
     environment,
     version,
-    tag: version.tag ?? (number && needsTag ? `v${number}` : null),
+    tag: version.tag ?? (needsTag ? missing : null),
     needsTag,
-    goesBack: index >= 0 && versions.indexOf(version) > index,
-    commands: parts.length > 0 ? parts.map((part) => fill(part).trim()).join('\n\n') : null,
+    goesBack,
+    commands: commandsFor(service, version, needsTag, goesBack, templates),
   };
+}
+
+/** La etiqueta ya despliega por sí sola: los comandos son o los de ponerla o los de desplegar. */
+function commandsFor(
+  service: DeploymentService,
+  version: DeploymentVersion,
+  needsTag: boolean,
+  goesBack: boolean,
+  templates: { deploy?: string | null; tag?: string | null } | null | undefined,
+): string | null {
+  const template = (needsTag ? templates?.tag : templates?.deploy)?.trim();
+  if (!template) return null;
+  if (service.kind === 'odoo') {
+    // Desplegar Odoo a mano es restaurar una copia: solo sirve para volver atrás.
+    if (!needsTag) return goesBack ? template.replaceAll('{version}', version.version) : null;
+    const modules = missingModules(version);
+    return template
+      .split('\n')
+      .flatMap((line) =>
+        line.includes('{modulo}') && modules.length > 0
+          ? modules.map((module) =>
+              line
+                .replaceAll('{modulo}', module.name)
+                .replaceAll('{tag}', `v${module.version}`)
+                .replaceAll('{commit}', module.commit ?? ''),
+            )
+          : [line],
+      )
+      .join('\n');
+  }
+  const number = needsTag ? (version.next_version ?? 'X.Y.Z') : version.version;
+  return template
+    .replaceAll('{version}', number)
+    .replaceAll('{tag}', version.tag ?? `v${number}`)
+    .replaceAll('{commit}', version.commit ?? '');
 }
 
 /** Cómo se puede lanzar un cambio desde aquí. `null`: solo a mano. A producción, de verdad, hay que saber con qué etiqueta va. */
@@ -203,6 +248,10 @@ export const permissionOf = (action: DeploymentAction): string =>
 
 export const isOpenRequest = (request: DeploymentRequest | undefined): boolean =>
   request?.status === 'pending' || request?.status === 'running';
+
+/** Cómo se nombra lo que se pidió: con su etiqueta si es una sola; Odoo, que lleva una por módulo, con su imagen. */
+export const requestLabel = (request: DeploymentRequest): string =>
+  request.tag?.startsWith('v') ? request.tag : versionLabel(request.version);
 
 const REQUEST_MARKS: Record<DeploymentRequestStatus, DeploymentStepState> = {
   pending: 'waiting',

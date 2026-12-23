@@ -22,6 +22,7 @@ class DeploymentVersionResource extends JsonResource
             'aliases' => $dto->aliases,
             'tag' => $release->tag,
             'next_version' => $release->tag === null ? $release->next_version : null,
+            'modules' => $release->modules,
             'commit' => $release->commit,
             'title' => $release->title,
             'released_at' => $release->released_at?->toIso8601String(),

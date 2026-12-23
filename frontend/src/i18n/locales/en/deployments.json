@@ -56,7 +56,8 @@
     "inDev": "In development",
     "inProd": "In production",
     "percent": "{{percent}}%",
-    "stepOf": "{{step}} · {{version}}"
+    "stepOf": "{{step}} · {{version}}",
+    "tagged": "{{done}} of {{total}} published"
   },
   "actions": {
     "publish": "Publish {{version}}",
@@ -94,6 +95,11 @@
       "past": "Was here.",
       "none": "Has not reached this step.",
       "running": "In progress."
+    },
+    "moduleTags": "Each module has its own tag. The whole image goes to production once they all have it.",
+    "module": {
+      "published": "Published",
+      "missing": "Not published"
     }
   },
   "change": {
@@ -115,7 +121,13 @@
     "manual": "Do it by hand",
     "launch": "Deploy {{version}}",
     "rehearse": "Rehearse",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "modules": "The whole image goes up, the same one that runs in development. First, the missing modules are tagged:",
+    "module": "{{name}} {{version}}",
+    "moduleNew": "{{name}} {{version}}, installed for the first time",
+    "odooForward": "Deploys to production. It is rehearsed on a copy first. If that works, Odoo stops for a few minutes to copy the database and update. If anything fails, it goes back to how it was by itself.",
+    "odooBack": "Odoo stops for a few minutes and the copy made when that version was replaced is restored. Everything written in Odoo since then is lost.",
+    "onlyFromPanel": "It already has all its tags: launch it from the production panel."
   },
   "fields": {
     "version": "Version",

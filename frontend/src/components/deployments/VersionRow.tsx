@@ -11,6 +11,7 @@ import { StatusMark } from './StatusMark';
 import { StepDetails } from './StepDetails';
 import {
   canDeploy,
+  missingModules,
   progress,
   type StepId,
   shortDateTime,
@@ -112,7 +113,7 @@ export function VersionRow({
       </div>
 
       <ol
-        className={`m-0 mt-3 grid list-none grid-cols-2 gap-2 p-0 ${service.kind === 'app' ? 'sm:grid-cols-3 xl:grid-cols-6' : 'sm:grid-cols-4'}`}
+        className={`m-0 mt-3 grid list-none grid-cols-2 gap-2 p-0 ${service.kind === 'platform' ? 'sm:grid-cols-4' : 'sm:grid-cols-3 xl:grid-cols-6'}`}
       >
         {stepIds(service.kind).map((id) => (
           <li key={id} className="min-w-0">
@@ -159,7 +160,12 @@ function StepButton({
     id === 'commit'
       ? (version.commit?.slice(0, 7) ?? '-')
       : id === 'tag'
-        ? (version.tag ?? t('state.none'))
+        ? version.modules
+          ? t('versions.tagged', {
+              done: version.modules.length - missingModules(version).length,
+              total: version.modules.length,
+            })
+          : (version.tag ?? t('state.none'))
         : percent !== null
           ? t('versions.percent', { percent })
           : t(step?.current && state === 'ok' ? 'state.current' : `state.${state}`);

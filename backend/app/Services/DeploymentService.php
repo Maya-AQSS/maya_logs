@@ -51,6 +51,7 @@ class DeploymentService implements DeploymentServiceInterface
                     'title' => $release['title'] ?? null,
                     'next_version' => $release['next_version'] ?? null,
                     'stages' => $release['stages'] ?? null,
+                    'modules' => $release['modules'] ?? null,
                     'reported_at' => $now,
                 ]);
             }

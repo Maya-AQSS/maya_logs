@@ -49,7 +49,9 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
             }
 
             $target = $this->check($versions, $environment, $action, $version);
-            $publishes = $environment === 'prod' && $mode === DeploymentChangeMode::Real && $target->release->tag === null;
+            // Lo que ya estuvo en producción se publicó en su día, aunque hoy no conste su etiqueta.
+            $publishes = $environment === 'prod' && $mode === DeploymentChangeMode::Real
+                && $target->prod?->state !== DeploymentStepState::Past && $target->release->missingTags() !== '';
             if ($publishes) {
                 $this->checkTag($target, $tag);
             }
@@ -185,11 +187,11 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
     /** El número que se publica es el que ha visto quien lo pide: si entretanto le toca otro, tiene que volver a mirarlo. */
     private function checkTag(DeploymentVersionDto $target, ?string $tag): void
     {
-        $next = $target->release->next_version;
-        if ($next === null) {
+        $missing = $target->release->missingTags();
+        if ($missing === null) {
             $this->reject('no_tag');
         }
-        if ($tag !== "v{$next}") {
+        if ($tag !== $missing) {
             $this->reject('tag_changed');
         }
     }
