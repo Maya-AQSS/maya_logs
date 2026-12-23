@@ -6,7 +6,7 @@ import type { DeploymentRequest } from '../../types/deployments';
 import { StatusMark } from './StatusMark';
 import { useCancelDeployment, useDeploymentRequestQuery } from './useDeploymentRequests';
 import { useSecondsSince } from './useSecondsSince';
-import { isOpenRequest, permissionOf, requestMark, safeUrl, versionLabel } from './versions';
+import { isOpenRequest, permissionOf, requestLabel, requestMark, safeUrl } from './versions';
 
 /** El último cambio pedido desde el panel: cómo va, quién lo pidió, su registro y anularlo. */
 export function RequestCard({
@@ -46,7 +46,7 @@ export function RequestCard({
                 ? 'change.back'
                 : 'change.forward',
             {
-              version: request.tag ?? versionLabel(request.version),
+              version: requestLabel(request),
               environment: t(`steps.${request.environment}`),
             },
           )}

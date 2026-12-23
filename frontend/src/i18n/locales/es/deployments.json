@@ -56,7 +56,8 @@
     "inDev": "En desarrollo",
     "inProd": "En producción",
     "percent": "{{percent}} %",
-    "stepOf": "{{step}} · {{version}}"
+    "stepOf": "{{step}} · {{version}}",
+    "tagged": "{{done}} de {{total}} publicados"
   },
   "actions": {
     "publish": "Publicar {{version}}",
@@ -94,6 +95,11 @@
       "past": "Estuvo aquí.",
       "none": "No ha llegado a este paso.",
       "running": "En marcha."
+    },
+    "moduleTags": "Cada módulo lleva su etiqueta. La imagen sube entera a producción cuando están todas.",
+    "module": {
+      "published": "Publicado",
+      "missing": "Sin publicar"
     }
   },
   "change": {
@@ -116,7 +122,13 @@
     "manual": "Hacerlo a mano",
     "launch": "Poner {{version}}",
     "rehearse": "Ensayar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "modules": "Sube la imagen entera, la misma que corre en desarrollo. Antes se etiquetan los módulos que faltan:",
+    "module": "{{name}} {{version}}",
+    "moduleNew": "{{name}} {{version}}, que se instala por primera vez",
+    "odooForward": "Despliega en producción. Primero se ensaya en una copia. Si va bien, Odoo se para unos minutos para copiar la base de datos y actualizarse. Si algo falla, vuelve solo a como estaba.",
+    "odooBack": "Odoo se para unos minutos y se restaura la copia que se hizo al quitar esa versión. Se pierde todo lo que se haya escrito en Odoo desde entonces.",
+    "onlyFromPanel": "Ya tiene todas sus etiquetas: se lanza desde el panel de producción."
   },
   "fields": {
     "version": "Versión",

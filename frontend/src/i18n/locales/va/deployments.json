@@ -56,7 +56,8 @@
     "inDev": "En desenvolupament",
     "inProd": "En producció",
     "percent": "{{percent}} %",
-    "stepOf": "{{step}} · {{version}}"
+    "stepOf": "{{step}} · {{version}}",
+    "tagged": "{{done}} de {{total}} publicats"
   },
   "actions": {
     "publish": "Publicar {{version}}",
@@ -94,6 +95,11 @@
       "past": "Va estar ací.",
       "none": "No ha arribat a este pas.",
       "running": "En marxa."
+    },
+    "moduleTags": "Cada mòdul porta la seua etiqueta. La imatge puja sencera a producció quan estan totes.",
+    "module": {
+      "published": "Publicat",
+      "missing": "Sense publicar"
     }
   },
   "change": {
@@ -116,7 +122,13 @@
     "manual": "Fer-ho a mà",
     "launch": "Posar {{version}}",
     "rehearse": "Assajar",
-    "cancel": "Cancel·lar"
+    "cancel": "Cancel·lar",
+    "modules": "Puja la imatge sencera, la mateixa que s'executa en desenvolupament. Abans s'etiqueten els mòduls que falten:",
+    "module": "{{name}} {{version}}",
+    "moduleNew": "{{name}} {{version}}, que s'instal·la per primera vegada",
+    "odooForward": "Desplega en producció. Primer s'assaja en una còpia. Si va bé, Odoo es para uns minuts per a copiar la base de dades i actualitzar-se. Si alguna cosa falla, torna sol a com estava.",
+    "odooBack": "Odoo es para uns minuts i es restaura la còpia que es va fer en llevar eixa versió. Es perd tot el que s'haja escrit en Odoo des de llavors.",
+    "onlyFromPanel": "Ja té totes les seues etiquetes: es llança des del panell de producció."
   },
   "fields": {
     "version": "Versió",
