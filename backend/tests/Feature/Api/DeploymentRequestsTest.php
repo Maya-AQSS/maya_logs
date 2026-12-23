@@ -318,7 +318,7 @@ it('publishes Odoo with the tag of every module that lacks it', function () {
     reportOdoo();
     $tags = 'maya_booking v19.0.1.1.0, maya_core v19.0.1.2.1';
 
-    $this->getJson('/api/v1/deployments/odoo/versions')->assertJsonPath('data.0.modules.2', [
+    expect($this->getJson('/api/v1/deployments/odoo/versions')->json('data.0.modules.2'))->toMatchArray([
         'name' => 'maya_booking', 'version' => '19.0.1.1.0', 'commit' => str_repeat('e', 40), 'published' => false, 'new' => true,
     ]);
     askOdoo('19.0-main.19')->assertJsonPath('errors.version.0', __('deployments.tag_changed'));
