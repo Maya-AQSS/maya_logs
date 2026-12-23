@@ -39,6 +39,17 @@ export type DeploymentModule = {
   commit?: string | null;
 };
 
+/** Módulo de una versión de Odoo. Cada uno lleva su etiqueta en su repositorio. */
+export type DeploymentReleaseModule = {
+  name: string;
+  version: string;
+  commit?: string | null;
+  /** Ya tiene su etiqueta, o es el que corre en producción. */
+  published: boolean;
+  /** Producción aún no lo tiene instalado. */
+  new: boolean;
+};
+
 export type DeploymentEnvironment = {
   status: DeploymentStatus;
   /** El agente de ese entorno lleva demasiado sin informar: lo demás es lo último que se supo. */
@@ -118,6 +129,8 @@ export type DeploymentVersion = {
   tag: string | null;
   /** La que le tocaría al etiquetarla. */
   next_version: string | null;
+  /** Solo en Odoo; `null` si no se sabe qué lleva la imagen. */
+  modules: DeploymentReleaseModule[] | null;
   commit: string | null;
   title: string | null;
   released_at: string | null;
@@ -152,7 +165,7 @@ export type DeploymentRequest = {
   environment: DeploymentEnvironmentName;
   action: DeploymentAction;
   version: string;
-  /** La etiqueta que se le pone al subirla a producción; `null` si ya la tenía o no le hace falta. */
+  /** La etiqueta que se le pone al subirla a producción (en Odoo, una por módulo); `null` si no le hace falta. */
   tag: string | null;
   from_version: string | null;
   rehearsal: boolean;

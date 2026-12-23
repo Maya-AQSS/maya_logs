@@ -234,7 +234,7 @@ describe('DeploymentsPage', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Copiar los comandos' }));
 
     expect(await dialog.findByRole('button', { name: 'Copiados' })).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith('etiquetar v1.1.0 2153ae8\n\ndesplegar 1.1.0');
+    expect(writeText).toHaveBeenCalledWith('etiquetar v1.1.0 2153ae8');
     vi.unstubAllGlobals();
   });
 
@@ -388,6 +388,120 @@ describe('DeploymentsPage', () => {
       expect(await screen.findByText('Anulando…')).toBeTruthy();
       expect(cancelDeploymentRequest).toHaveBeenCalledWith(7);
       expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+    });
+  });
+
+  describe('Odoo', () => {
+    const module = (name: string, version: string, published: boolean, isNew = false) => ({
+      name,
+      version,
+      commit: `${name}-c`,
+      published,
+      new: isNew,
+    });
+    const image = deploymentVersion('19.0-main.19', {
+      commit: 'ca7eaac6f93129913924f11058fab32ed98764b6',
+      title: 'maya_core 19.0.1.2.1: optativas',
+      modules: [
+        module('maya_core', '19.0.1.2.1', false),
+        module('maya_attendance', '19.0.1.2', true),
+        module('maya_booking', '19.0.1.1.0', false, true),
+      ],
+      steps: { dev: deploymentStep({ current: true }) },
+    });
+    const before = deploymentVersion('cfb6d406', {
+      commit: 'cfb6d406',
+      modules: [module('maya_core', '19.0.1.1', true)],
+      steps: { dev: deploymentStep({ state: 'past' }), prod: deploymentStep({ current: true }) },
+    });
+    const odoo = (changes: 'real' | null) =>
+      service({
+        service: 'odoo',
+        name: 'Odoo',
+        kind: 'odoo',
+        environments: {
+          dev: deploymentEnvironment({ running_version: '19.0-main.19', commands: null }),
+          prod: deploymentEnvironment({
+            running_version: 'cfb6d406',
+            changes,
+            commands: { tag: 'etiquetar {modulo} {tag}', deploy: 'restaurar {version}' },
+          }),
+        },
+      });
+
+    beforeEach(() => {
+      state.permissions = ['deployments.index', 'deployments.promote', 'deployments.rollback'];
+      vi.mocked(fetchDeployments).mockResolvedValue([odoo('real')]);
+      vi.mocked(fetchDeploymentVersions).mockResolvedValue([image, before]);
+    });
+
+    it('enseña el recorrido entero y a qué módulos les falta la etiqueta', async () => {
+      renderPage();
+
+      const row = within(await screen.findByTestId('version-19.0-main.19'));
+      for (const step of ['Cambio', 'Imagen', 'Registry', 'Desarrollo', 'Etiqueta', 'Producción']) {
+        expect(row.getByRole('button', { name: new RegExp(step) })).toBeTruthy();
+      }
+      fireEvent.click(row.getByRole('button', { name: /Etiqueta/ }));
+
+      expect(row.getByText('1 de 3 publicados')).toBeTruthy();
+      expect(row.getByText('maya_booking 19.0.1.1.0')).toBeTruthy();
+      expect(row.getAllByText('Sin publicar')).toHaveLength(2);
+    });
+
+    it('sube la imagen con las etiquetas que faltan', async () => {
+      vi.mocked(requestDeployment).mockResolvedValue(deploymentRequest({ service: 'odoo' }));
+      renderPage();
+
+      const production = within(await screen.findByTestId('environment-prod'));
+      fireEvent.click(await production.findByRole('button', { name: 'Publicar 19.0-main.19' }));
+      const dialog = within(await screen.findByRole('dialog'));
+
+      expect(dialog.getByText('maya_core 19.0.1.2.1')).toBeTruthy();
+      expect(dialog.getByText(/maya_booking 19\.0\.1\.1\.0, que se instala/)).toBeTruthy();
+      expect(dialog.queryByText(/maya_attendance/)).toBeNull();
+      expect(dialog.getByText(/Primero se ensaya en una copia/)).toBeTruthy();
+      fireEvent.click(dialog.getByRole('button', { name: 'Poner 19.0-main.19' }));
+
+      await waitFor(() =>
+        expect(requestDeployment).toHaveBeenCalledWith('odoo', {
+          environment: 'prod',
+          action: 'deploy',
+          version: '19.0-main.19',
+          tag: 'maya_booking v19.0.1.1.0, maya_core v19.0.1.2.1',
+        }),
+      );
+    });
+
+    it('en desarrollo solo da los comandos, uno por módulo', async () => {
+      vi.mocked(fetchDeployments).mockResolvedValue([odoo(null)]);
+      renderPage();
+
+      const production = within(await screen.findByTestId('environment-prod'));
+      fireEvent.click(await production.findByRole('button', { name: 'Publicar 19.0-main.19' }));
+      const dialog = within(await screen.findByRole('dialog'));
+
+      expect(
+        dialog.getByText(
+          /etiquetar maya_booking v19\.0\.1\.1\.0\s+etiquetar maya_core v19\.0\.1\.2\.1/,
+        ),
+      ).toBeTruthy();
+      expect(dialog.queryByRole('button', { name: /^Poner/ })).toBeNull();
+    });
+
+    it('avisa de lo que se pierde al volver atrás', async () => {
+      vi.mocked(fetchDeploymentVersions).mockResolvedValue([
+        { ...image, steps: { ...image.steps, prod: deploymentStep({ current: true }) } },
+        { ...before, steps: { ...before.steps, prod: deploymentStep({ state: 'past' }) } },
+      ]);
+      renderPage();
+
+      const production = within(await screen.findByTestId('environment-prod'));
+      fireEvent.click(await production.findByRole('button', { name: 'Volver a cfb6d406' }));
+      const dialog = within(await screen.findByRole('dialog'));
+
+      expect(dialog.getByText(/Se pierde todo lo que se haya escrito/)).toBeTruthy();
+      expect(dialog.queryByText(/se etiquetan/)).toBeNull();
     });
   });
 

@@ -277,3 +277,71 @@ it('refuses links that are not https and states the agent cannot set', function 
     tellProgress('dev', $id, ['status' => 'running', 'url' => 'javascript:alert(1)'])->assertUnprocessable();
     tellProgress('dev', $id, ['status' => 'pending'])->assertUnprocessable();
 });
+
+/** Odoo: desarrollo corre la imagen nueva, con dos módulos sin publicar, y producción, la de antes. */
+function reportOdoo(array $modules = [], array $prod = []): void
+{
+    $module = fn (string $name, string $version, bool $published, bool $new = false): array => [
+        'name' => $name, 'version' => $version, 'commit' => str_repeat('e', 40), 'published' => $published, 'new' => $new,
+        ...($modules[$name] ?? []),
+    ];
+    $service = fn (array $extra): array => ['services' => [[
+        'service' => 'odoo', 'name' => 'Odoo', 'kind' => 'odoo', 'health' => 'ok', 'deploy_status' => 'ok',
+        'replicas_ready' => 2, 'replicas_desired' => 2, ...$extra,
+    ]]];
+
+    test()->withToken(str_repeat('d', 40))->postJson('/api/v1/deployments/report', [
+        ...$service(['running_version' => '19.0-main.19']),
+        'releases' => [
+            ['service' => 'odoo', 'version' => '19.0-main.19', 'commit' => str_repeat('a', 40), 'released_at' => '2026-12-22T11:50:00Z',
+                'image_status' => 'ok', 'registry_status' => 'ok', 'modules' => [
+                    $module('maya_core', '19.0.1.2.1', false),
+                    $module('maya_attendance', '19.0.1.2', true),
+                    $module('maya_booking', '19.0.1.1.0', false, true),
+                ]],
+            ['service' => 'odoo', 'version' => 'cfb6d406', 'commit' => 'cfb6d406', 'released_at' => '2026-11-16T17:38:00Z',
+                'image_status' => 'ok', 'registry_status' => 'ok', 'modules' => [$module('maya_core', '19.0.1.1', false)]],
+        ],
+    ])->assertNoContent();
+    test()->withToken(str_repeat('p', 40))->postJson('/api/v1/deployments/report', $service([
+        'running_version' => 'cfb6d406', 'changes' => 'real', ...$prod,
+    ]))->assertNoContent();
+}
+
+function askOdoo(string $version, string $action = 'deploy', ?string $tag = null): TestResponse
+{
+    return test()->postJson('/api/v1/deployments/odoo/requests', ['environment' => 'prod', ...compact('action', 'version', 'tag')]);
+}
+
+it('publishes Odoo with the tag of every module that lacks it', function () {
+    config(['deployments.environment' => 'prod']);
+    reportOdoo();
+    $tags = 'maya_booking v19.0.1.1.0, maya_core v19.0.1.2.1';
+
+    $this->getJson('/api/v1/deployments/odoo/versions')->assertJsonPath('data.0.modules.2', [
+        'name' => 'maya_booking', 'version' => '19.0.1.1.0', 'commit' => str_repeat('e', 40), 'published' => false, 'new' => true,
+    ]);
+    askOdoo('19.0-main.19')->assertJsonPath('errors.version.0', __('deployments.tag_changed'));
+    askOdoo('19.0-main.19', tag: 'maya_core v19.0.1.2.1')->assertJsonPath('errors.version.0', __('deployments.tag_changed'));
+    askOdoo('19.0-main.19', tag: "{$tags}; rm -rf /")->assertJsonValidationErrors('tag');
+    askOdoo('19.0-main.19', tag: $tags)->assertCreated()->assertJsonPath('data.tag', $tags);
+
+    claimAs('prod')->assertJsonPath('data.service', 'odoo')->assertJsonPath('data.action', 'deploy')->assertJsonPath('data.tag', $tags);
+});
+
+it('publishes Odoo without a tag once every module has it', function () {
+    config(['deployments.environment' => 'prod']);
+    reportOdoo(['maya_core' => ['published' => true], 'maya_booking' => ['published' => true]]);
+
+    askOdoo('19.0-main.19')->assertCreated()->assertJsonPath('data.tag', null);
+});
+
+it('takes Odoo back to what was there without asking for tags', function () {
+    config(['deployments.environment' => 'prod']);
+    reportOdoo(prod: ['running_version' => '19.0-main.19', 'history' => [
+        ['version' => 'cfb6d406', 'deployed_at' => '2026-11-26T20:21:34Z', 'status' => 'ok'],
+        ['version' => '19.0-main.19', 'deployed_at' => '2026-12-22T11:55:00Z', 'status' => 'ok'],
+    ]]);
+
+    askOdoo('cfb6d406', 'rollback')->assertCreated()->assertJsonPath('data.tag', null)->assertJsonPath('data.action', 'rollback');
+});

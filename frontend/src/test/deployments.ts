@@ -90,6 +90,7 @@ export function deploymentVersion(
     aliases: [],
     tag: null,
     next_version: null,
+    modules: null,
     commit: '98194227584ace02cff4a3aa6125021b8d61a362',
     title: null,
     released_at: '2026-12-20T12:00:00+00:00',

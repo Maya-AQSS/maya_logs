@@ -8,8 +8,8 @@ Qué versión corre en desarrollo y en producción, y todas las versiones de cad
 
 A la izquierda están los servicios de la plataforma (las aplicaciones Maya, Odoo, Keycloak, n8n y user-worker). Al elegir
 uno se ve lo que corre en cada entorno y, debajo, sus versiones, de la más nueva a la más antigua. Cada versión lleva sus
-pasos en el orden en que ocurren: cambio, imagen, registry, desarrollo, etiqueta y producción. Odoo y los servicios de la
-plataforma no llevan ni cambio ni etiqueta.
+pasos en el orden en que ocurren: cambio, imagen, registry, desarrollo, etiqueta y producción. Los servicios de la plataforma
+(Keycloak, n8n y user-worker) no llevan ni cambio ni etiqueta.
 
 Los cambios de versión se piden aquí y los hace el servidor de cada entorno, que recoge la petición en unos segundos. Desde el
 panel de desarrollo, producción solo se ensaya: se calcula qué cambiaría y no se toca nada. Si un servidor no admite cambios en
@@ -51,6 +51,19 @@ poner otra versión.
   aplicación bloqueada. Si ya ha empezado, se espera a que acabe y se vuelve a la versión anterior.
 - «Ver detalles»: réplicas, componentes, módulos de Odoo, cambios pedidos (quién y cómo acabaron) e historial del servicio.
 - «Ver registro»: abre la ejecución que construyó o desplegó la versión.
+
+### Odoo
+
+Una versión de Odoo es una imagen con todos sus módulos, y cada módulo lleva su número y su etiqueta. Al abrir el paso
+«Etiqueta» se ve a cuáles les falta. A desarrollo va sola, con cada cambio que entra en `main` de un módulo.
+
+- «Publicar»: etiqueta los módulos que faltan y sube la imagen que corre en desarrollo, entera. El servidor la ensaya antes en
+  una copia; después para Odoo unos minutos, copia la base de datos y lo actualiza. Si algo falla, lo deja como estaba.
+- «Volver a…»: restaura la copia que se hizo al quitar esa versión. **Se pierde lo que se haya escrito en Odoo desde entonces.**
+
+Los dos funcionan solo en el panel de producción. En el de desarrollo, el botón enseña los comandos para hacerlo a mano.
+
+### Antes de volver atrás
 
 Al volver atrás, lo que la versión actual cambió en la base de datos no se deshace. Y el próximo cambio que entre en `main`
 vuelve a poner en desarrollo la última versión.

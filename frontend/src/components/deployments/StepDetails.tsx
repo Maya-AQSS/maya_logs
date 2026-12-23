@@ -43,6 +43,24 @@ export function StepDetails({ id, service, version, seconds }: Props) {
           {step.message}
         </Alert>
       )}
+      {id === 'tag' && version.modules && (
+        <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0">
+          {version.modules.map((module) => (
+            <li
+              key={module.name}
+              className="flex items-center gap-2 px-2 py-1 text-sm text-text-primary dark:text-text-dark-primary"
+            >
+              <StatusMark state={module.published ? 'ok' : 'none'} size="sm" />
+              <span className="min-w-0 flex-1">
+                {module.name} {module.version}
+              </span>
+              <span className="text-xs text-text-secondary dark:text-text-dark-secondary">
+                {t(module.published ? 'details.module.published' : 'details.module.missing')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {step && step.steps.length > 0 && (
         <ol className="m-0 mt-3 flex list-none flex-col gap-1 p-0">
           {step.steps.map((sub) => (
@@ -82,6 +100,7 @@ export function StepDetails({ id, service, version, seconds }: Props) {
     if (id === 'commit') return version.title ?? version.commit ?? '-';
     if (id === 'tag') {
       if (version.tag) return t('details.tagged', { tag: version.tag });
+      if (version.modules) return t('details.moduleTags');
       return version.next_version
         ? t('details.nextTag', { tag: `v${version.next_version}` })
         : t('details.noTag');

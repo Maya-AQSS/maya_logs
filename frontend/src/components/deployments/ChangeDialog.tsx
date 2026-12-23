@@ -12,6 +12,7 @@ import {
   actionOf,
   incoming,
   launchMode,
+  missingModules,
   permissionOf,
   planChange,
   splitName,
@@ -39,7 +40,9 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
   const launch = mode !== null && allowed;
   const rehearsal = launch && mode === 'rehearsal';
   const label = versionLabel(target.version.version);
-  const next = environment === 'prod' && !rehearsal ? (change.tag ?? label) : label;
+  const odoo = service.kind === 'odoo';
+  const modules = odoo && change.needsTag ? missingModules(target.version) : [];
+  const next = environment === 'prod' && !rehearsal && !odoo ? (change.tag ?? label) : label;
   const names = { version: next, environment: t(`steps.${environment}`) };
   const title = rehearsal
     ? t('request.rehearsal', names)
@@ -98,7 +101,22 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
               to: next,
             })}
           </p>
-          {change.needsTag && !rehearsal && (
+          {modules.length > 0 && (
+            <div>
+              <p className="m-0">{t('change.modules')}</p>
+              <ul className="m-0 mt-1 list-disc pl-5">
+                {modules.map((module) => (
+                  <li key={module.name}>
+                    {t(module.new ? 'change.moduleNew' : 'change.module', {
+                      name: module.name,
+                      version: module.version,
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {change.needsTag && !rehearsal && modules.length === 0 && (
             <p className="m-0">
               {t(change.tag ? 'change.needsTag' : 'change.needsUnknownTag', {
                 version: label,
@@ -106,8 +124,13 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
               })}
             </p>
           )}
-          {change.goesBack && !rehearsal && <Warning>{t('change.database')}</Warning>}
-          {environment === 'prod' && launch && !rehearsal && (
+          {change.goesBack && !rehearsal && (
+            <Warning>{t(odoo ? 'change.odooBack' : 'change.database')}</Warning>
+          )}
+          {odoo && !change.goesBack && environment === 'prod' && (
+            <Warning>{t('change.odooForward')}</Warning>
+          )}
+          {environment === 'prod' && launch && !rehearsal && !odoo && (
             <Warning>{t('change.production')}</Warning>
           )}
           {environment === 'dev' && <Warning>{t('change.nextPush')}</Warning>}
@@ -116,7 +139,9 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
               {t('change.onItsWay', { version: versionLabel(onItsWay.version.version) })}
             </Warning>
           )}
-          {launch ? (
+          {!change.commands ? (
+            !launch && <p className="m-0">{t('change.onlyFromPanel')}</p>
+          ) : launch ? (
             <details>
               <summary className="cursor-pointer">{t('change.manual')}</summary>
               <div className="mt-2 flex flex-col items-start gap-2">

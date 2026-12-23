@@ -91,6 +91,13 @@ class ReportDeploymentsRequest extends FormRequest
             'releases.*.registry_status' => $status,
             'releases.*.title' => ['nullable', 'string', 'max:200'],
             'releases.*.next_version' => ['nullable', 'string', 'max:40'],
+            // Los de una imagen de Odoo: cada uno con su número y si ya tiene su etiqueta.
+            'releases.*.modules' => ['sometimes', 'array', 'max:30'],
+            'releases.*.modules.*.name' => ['required', 'string', 'max:40', 'regex:/^[a-z][a-z0-9_]*$/'],
+            'releases.*.modules.*.version' => ['required', 'string', 'max:40', 'regex:/^\d+(\.\d+)+$/'],
+            'releases.*.modules.*.commit' => $commit,
+            'releases.*.modules.*.published' => ['required', 'boolean'],
+            'releases.*.modules.*.new' => ['required', 'boolean'],
             'releases.*.stages' => ['sometimes', 'array:image,registry,dev'],
             ...$steps('releases.*.stages.image'),
             ...$steps('releases.*.stages.registry'),
