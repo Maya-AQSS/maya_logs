@@ -9,6 +9,8 @@ use App\Models\NotificationRuleRun;
 use App\Notifications\Rules\ErrorSpikeRule;
 use App\Notifications\Rules\ScheduledNotificationRule;
 use Cron\CronExpression;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -22,12 +24,10 @@ use Throwable;
  * run-state, and dispatches each due rule to its registered evaluator with
  * the admin-configured params/severity.
  */
+#[Description('Evaluate dashboard-configured scheduled rules (FDW) and publish alerts')]
+#[Signature('notifications:evaluate-rules')]
 class EvaluateNotificationRules extends Command
 {
-    protected $signature = 'notifications:evaluate-rules';
-
-    protected $description = 'Evaluate dashboard-configured scheduled rules (FDW) and publish alerts';
-
     /**
      * @var array<string, class-string<ScheduledNotificationRule>>
      */

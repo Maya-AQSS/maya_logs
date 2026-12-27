@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -12,12 +14,10 @@ use Illuminate\Support\Facades\DB;
  * `logs.error_spike` rule, so `notifications:evaluate-rules` publishes a real
  * notification through the FDW → evaluator → publish path.
  */
+#[Description('Siembra datos para disparar las reglas programadas (solo no-producción)')]
+#[Signature('notifications:seed-rule-data {--count=15 : Critical logs to insert}')]
 class SeedRuleData extends Command
 {
-    protected $signature = 'notifications:seed-rule-data {--count=15 : Critical logs to insert}';
-
-    protected $description = 'Siembra datos para disparar las reglas programadas (solo no-producción)';
-
     public function handle(): int
     {
         if (app()->isProduction()) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\LogIngestionService;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Maya\Messaging\Console\ConsumeQueueCommand;
 use Maya\Messaging\Support\AmqpConsumer;
 use PhpAmqpLib\Message\AMQPMessage;
@@ -17,12 +19,10 @@ use PhpAmqpLib\Message\AMQPMessage;
  *   - QueryException → NACK/retry (fallo de infraestructura)
  *   - resto de Throwable → log + report + ACK/drop
  */
+#[Description('Consume logs.ingest from RabbitMQ and persist each log in the logs table')]
+#[Signature('logs:consume {--queue= : Queue name (defaults to messaging.queues.logs_ingest config)}')]
 class ConsumeLogs extends ConsumeQueueCommand
 {
-    protected $signature = 'logs:consume {--queue= : Queue name (defaults to messaging.queues.logs_ingest config)}';
-
-    protected $description = 'Consume logs.ingest from RabbitMQ and persist each log in the logs table';
-
     public function __construct(private readonly LogIngestionService $service)
     {
         parent::__construct();
