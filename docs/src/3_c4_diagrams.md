@@ -51,7 +51,7 @@ C4Container
     System_Ext(n8n, "n8n", "Inserta logs en PostgreSQL.")
 
     System_Boundary(dashboard, "Log Management Dashboard") {
-        Container(laravel, "Backend API", "Laravel 12 API (PHP 8.4)", "Expone API REST para CRUD de logs,\narchivos, comentarios, error codes.\nAutenticación JWT (Keycloak).\nProporciona endpoint SSE para actualizaciones.")
+        Container(laravel, "Backend API", "Laravel 13 API (PHP 8.4)", "Expone API REST para CRUD de logs,\narchivos, comentarios, error codes.\nAutenticación JWT (Keycloak).\nProporciona endpoint SSE para actualizaciones.")
 
         Container(frontend, "Frontend SPA", "React 19 + Vite + TypeScript", "Interfaz de usuario interactiva.\nComponentes React para dashboard, lista de logs,\ndetalle y archivo con comentarios enriquecidos.\nConecta a API Backend + SSE para tiempo real.")
 
