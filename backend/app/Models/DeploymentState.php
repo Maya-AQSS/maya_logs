@@ -6,13 +6,13 @@ namespace App\Models;
 
 use App\Enums\DeploymentChangeMode;
 use App\Enums\DeploymentStatus;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Model;
 
 /** Lo que corre de un servicio en un entorno, según el último informe de su agente. */
+#[Guarded(['id'])]
 class DeploymentState extends Model
 {
-    protected $guarded = ['id'];
-
     protected function casts(): array
     {
         return [

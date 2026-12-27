@@ -81,7 +81,7 @@ class ArchivedLogRepository implements ArchivedLogRepositoryInterface
      *
      * La regla de dominio (jerarquía de severidad) la aporta {@see SeverityRankingService};
      * la construcción del SQL (CASE/ORDER BY) vive en el scope del modelo
-     * {@see ArchivedLog::scopeOrderBySeverityRank()}, manteniendo Eloquent fuera del Service.
+     * {@see ArchivedLog::orderBySeverityRank()}, manteniendo Eloquent fuera del Service.
      */
     private function applySeverityRankOrder(Builder $query, string $direction): Builder
     {

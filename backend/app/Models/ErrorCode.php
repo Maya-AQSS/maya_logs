@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\ErrorCodeObserver;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Cache;
 
+#[Fillable(['code', 'application_id', 'name', 'file', 'line', 'description'])]
 #[ObservedBy([ErrorCodeObserver::class])]
 class ErrorCode extends Model
 {
@@ -31,15 +33,6 @@ class ErrorCode extends Model
             Cache::forget('error_codes:for_select');
         });
     }
-
-    protected $fillable = [
-        'code',
-        'application_id',
-        'name',
-        'file',
-        'line',
-        'description',
-    ];
 
     protected function casts(): array
     {
