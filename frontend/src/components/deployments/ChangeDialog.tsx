@@ -71,7 +71,7 @@ export function ChangeDialog({ service, versions, target, onClose }: Props) {
   };
   const copyLabel = copied === 'yes' ? t('change.copied') : t('change.copy');
   const commands = (
-    <pre className="m-0 shrink-0 rounded-md bg-ui-sidebar p-3 font-mono text-xs whitespace-pre-wrap break-words text-text-inverse">
+    <pre className="m-0 shrink-0 rounded-md bg-ui-dark-bg p-3 font-mono text-xs whitespace-pre-wrap break-words text-text-inverse">
       {change.commands}
     </pre>
   );

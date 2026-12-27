@@ -164,15 +164,15 @@ export function ErrorCodesPage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.errorCodeIndex}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle
-          title={t('nav.dashboard')}
+          title={t('title')}
           actions={
             canCreate ? (
               <Link
                 to="/error-codes/create"
                 state={buildBackState(location)}
-                className="inline-flex items-center bg-odoo-purple dark:bg-odoo-dark-purple text-text-inverse border-odoo-purple dark:border-odoo-dark-purple hover:bg-odoo-purple-d dark:hover:bg-odoo-dark-purple-d hover:border-odoo-purple-d dark:hover:border-odoo-dark-purple-d px-4 py-1.5 rounded-md text-sm font-semibold transition-colors cursor-pointer border shadow-sm"
+                className="inline-flex items-center bg-odoo-purple dark:bg-odoo-dark-purple text-text-inverse border-odoo-purple dark:border-odoo-dark-purple hover:bg-odoo-purple-d dark:hover:bg-odoo-dark-purple-d hover:border-odoo-purple-d dark:hover:border-odoo-dark-purple-d px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer border"
               >
                 {t('actions.new')}
               </Link>
@@ -199,7 +199,7 @@ export function ErrorCodesPage() {
           <>
             <div className="mt-3">
               <DataTable
-                title={t('nav.dashboard')}
+                title={t('title')}
                 columns={columns}
                 rows={errorCodes}
                 rowKey={(ec) => ec.id}

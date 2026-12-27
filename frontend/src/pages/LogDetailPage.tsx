@@ -88,7 +88,7 @@ export function LogDetailPage() {
   if (notFound) {
     return (
       <PermissionGate permission={LOGS_PERMISSIONS.show}>
-        <div className="px-4 py-6 sm:px-6 lg:px-8">
+        <div>
           <PageTitle
             title={t('detail.title')}
             onBack={() => goBack()}
@@ -111,7 +111,7 @@ export function LogDetailPage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.show}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle
           title={log ? t('detail.titleWithId', { id: log.id }) : t('detail.title')}
           onBack={() => goBack()}
