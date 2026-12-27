@@ -2,7 +2,7 @@
 
 namespace Tests;
 
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -16,7 +16,7 @@ abstract class TestCase extends BaseTestCase
         $this->withoutVite();
         // CSRF está cubierto por los tests de Dusk. Los feature tests verifican
         // lógica de negocio, no tokens de formulario.
-        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $this->withoutMiddleware(PreventRequestForgery::class);
     }
 
     /**
