@@ -96,7 +96,9 @@ it('returns 403 when another user tries to update a comment', function () {
         'content' => 'Should not succeed',
     ]);
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'forbidden', 'message' => __('api.auth.forbidden')],
+    ]);
 });
 
 it('returns 404 when updating non-existent comment', function () {
@@ -162,7 +164,9 @@ it('returns 403 when another user tries to delete a comment', function () {
 
     $response = $this->deleteJson("/api/v1/comments/{$commentId}");
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'forbidden', 'message' => __('api.auth.forbidden')],
+    ]);
 });
 
 it('returns 404 when deleting non-existent comment', function () {

@@ -125,7 +125,9 @@ it('returns 403 when user lacks archived-logs.update', function () {
         'description' => 'Should fail',
     ]);
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'archived_logs_permission_denied', 'message' => __('api.error_codes.forbidden')],
+    ]);
 });
 
 // ─── destroy ─────────────────────────────────────────────────────────────────
@@ -145,5 +147,7 @@ it('returns 403 when user lacks archived-logs.delete', function () {
 
     $response = $this->deleteJson("/api/v1/archived-logs/{$id}");
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'archived_logs_permission_denied', 'message' => __('api.error_codes.forbidden')],
+    ]);
 });

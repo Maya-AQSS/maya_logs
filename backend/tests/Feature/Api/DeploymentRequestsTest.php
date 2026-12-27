@@ -120,7 +120,9 @@ it('only cancels for those who could have asked for it', function () {
         'status' => 'pending', 'requested_by' => (string) Str::uuid(),
     ]);
 
-    $this->postJson("/api/v1/deployments/requests/{$request->id}/cancel")->assertForbidden();
+    $this->postJson("/api/v1/deployments/requests/{$request->id}/cancel")->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'deployments_permission_denied', 'message' => __('deployments.forbidden')],
+    ]);
     expect($request->refresh()->status->value)->toBe('pending');
 });
 
