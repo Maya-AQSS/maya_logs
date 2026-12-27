@@ -136,3 +136,17 @@ it('skips non-data-uri image src without throwing', function () {
     $result = $this->sanitizer->sanitize($html);
     expect($result)->toBe($html);
 });
+
+// Sin mock: el perfil real de config/purifier.php, para que una subida de HTMLPurifier no lo cambie en silencio.
+it('aplica el perfil rich_comment de verdad', function (string $html, string $expected) {
+    expect($this->sanitizer->sanitize($html))->toBe($expected);
+})->with([
+    'quita scripts' => ['<script>alert(1)</script><p onclick="x()">a</p>', '<p>a</p>'],
+    'quita enlaces javascript:' => ['<p><a href="javascript:alert(1)">x</a></p>', '<p><a>x</a></p>'],
+    'solo deja los estilos permitidos' => ['<p style="text-align:center;position:fixed">c</p>', '<p style="text-align:center;">c</p>'],
+    'conserva las listas de tareas de TipTap' => [
+        '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div><p>t</p></div></li></ul>',
+        '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div><p>t</p></div></li></ul>',
+    ],
+    'conserva el resaltado' => ['<p><mark data-color="#ff0">m</mark></p>', '<p><mark data-color="#ff0">m</mark></p>'],
+]);
