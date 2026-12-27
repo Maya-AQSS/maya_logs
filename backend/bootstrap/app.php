@@ -8,9 +8,6 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
-    // Evita doble registro: el withEvents() por defecto de configure() descubre Listeners
-    // además de App\Providers\EventServiceProvider::$listen (p. ej. Foo y Foo@handle).
-    ->withEvents(false)
     ->withRouting(
         api: __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
