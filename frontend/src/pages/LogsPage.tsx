@@ -289,8 +289,8 @@ export function LogsPage() {
           <span
             className={
               l.resolved
-                ? 'inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success-dark dark:text-success ring-1 ring-inset ring-success/20'
-                : 'inline-flex items-center rounded-full bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning-dark dark:text-warning ring-1 ring-inset ring-warning/20'
+                ? 'maya-pill maya-pill--success px-2 py-0.5 text-xs'
+                : 'maya-pill maya-pill--warning px-2 py-0.5 text-xs'
             }
           >
             {l.resolved ? t('detail.fields.resolved') : t('resolved.unresolved')}
@@ -395,8 +395,8 @@ export function LogsPage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.index}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
-        <PageTitle title={t('nav.dashboard')} />
+      <div>
+        <PageTitle title={t('title')} />
 
         {logsQuery.isError && errorMessage && (
           <Alert tone="danger" className="mt-4">

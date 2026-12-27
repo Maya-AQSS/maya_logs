@@ -1,11 +1,11 @@
-import { severityBadgeClassFor } from './palette';
+import { severityBadgeClassFor, severityLabel } from './palette';
 
 type SeverityBadgeProps = {
   severity?: string | null;
 };
 
 export function SeverityBadge({ severity }: SeverityBadgeProps) {
-  const label = severity ? severity.toUpperCase() : '-';
+  const label = severity ? severityLabel(severity) : '-';
   const classes = severityBadgeClassFor(severity);
   return <span className={classes}>{label}</span>;
 }

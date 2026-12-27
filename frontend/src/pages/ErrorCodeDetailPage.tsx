@@ -173,7 +173,7 @@ export function ErrorCodeDetailPage() {
   if (state.status === 'not-found') {
     return (
       <PermissionGate permission={LOGS_PERMISSIONS.errorCodeShow}>
-        <div className="px-4 py-6 sm:px-6 lg:px-8">
+        <div>
           <PageTitle
             title={t('errorCodes:detailTitle')}
             onBack={() => goBack()}
@@ -194,7 +194,7 @@ export function ErrorCodeDetailPage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.errorCodeShow}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle
           title={
             ec
