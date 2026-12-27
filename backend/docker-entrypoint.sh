@@ -26,11 +26,6 @@ else
     echo "[entrypoint] Composer deps up to date"
 fi
 
-# Fix laravel-queue-rabbitmq Consumer::$currentJob visibility (Laravel 13 compat)
-# Worker::$currentJob is public in Laravel 13; the package declares it protected → FatalError.
-sed -i 's/protected \$currentJob;/public \$currentJob;/' \
-  vendor/vladimir-yuldashev/laravel-queue-rabbitmq/src/Consumer.php 2>/dev/null || true
-
 # Storage y permisos
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
 chmod -R 775 storage

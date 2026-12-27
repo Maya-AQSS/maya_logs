@@ -2,7 +2,7 @@ name: ${MAYA_SLOT_PROJECT:-maya}-logs
 
 services:
 
-  # ─── Backend (Laravel 12 API) ────────────────────────────────
+  # ─── Backend (Laravel 13 API) ────────────────────────────────
   backend:
     build:
       context: ./backend
@@ -199,7 +199,6 @@ services:
       QUEUE_CONNECTION: database
       WORKER_LABEL: "[worker]"
       WORKER_WAIT_MIGRATION: create_logs_table
-      WORKER_PATCH_CONSUMER: "1"
       WORKER_CONSUMERS: logs:consume
     entrypoint: ["/maya_infra/scripts/worker-entrypoint.sh"]
     command: []
