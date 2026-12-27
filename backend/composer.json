@@ -20,7 +20,7 @@
         "ceedcv-maya/shared-profile-laravel": "^0.23",
         "mews/purifier": "^3.4",
         "predis/predis": "^3.4",
-        "vladimir-yuldashev/laravel-queue-rabbitmq": "dev-master"
+        "vladimir-yuldashev/laravel-queue-rabbitmq": "^15.0"
     },
     "require-dev": {
         "barryvdh/laravel-debugbar": "^4.1",
