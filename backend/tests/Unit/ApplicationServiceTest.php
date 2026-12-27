@@ -30,7 +30,7 @@ it('returns applications from repository via cache', function () {
 
     $result = $this->service->pluckForFilter(ApplicationPluckScope::All);
 
-    expect($result)->toBe($expected);
+    expect($result)->toEqual($expected);
 });
 
 it('caches the result on subsequent calls', function () {
@@ -42,7 +42,7 @@ it('caches the result on subsequent calls', function () {
     $first = $this->service->pluckForFilter(ApplicationPluckScope::All);
     $second = $this->service->pluckForFilter(ApplicationPluckScope::All);
 
-    expect($first)->toBe($second);
+    expect($first)->toEqual($second);
 });
 
 it('uses separate cache keys for different scopes', function () {
@@ -62,8 +62,8 @@ it('uses separate cache keys for different scopes', function () {
     $result1 = $this->service->pluckForFilter(ApplicationPluckScope::WithLogs);
     $result2 = $this->service->pluckForFilter(ApplicationPluckScope::WithArchivedLogs);
 
-    expect($result1)->toBe($withLogs);
-    expect($result2)->toBe($withArchived);
+    expect($result1)->toEqual($withLogs);
+    expect($result2)->toEqual($withArchived);
 });
 
 it('returns empty collection when repository returns empty', function () {

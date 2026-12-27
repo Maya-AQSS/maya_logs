@@ -22,12 +22,12 @@ class ApplicationService implements ApplicationServiceInterface
 
     public function pluckForFilter(ApplicationPluckScope $scope): Collection
     {
-        // v2: clave versionada. Si la firma del closure cambia (array ↔ Collection)
-        // bumpear el sufijo invalida implícitamente caché stale tras deploy/reset.
-        return $this->rememberFilterOptions(
-            'applications:pluck_for_filter:v2:'.$scope->value,
+        // Se guarda el array y no la Collection: `cache.serializable_classes` impide recuperar objetos.
+        // La clave va versionada: si cambia lo que guarda el closure, hay que subir el sufijo.
+        return collect($this->rememberFilterOptions(
+            'applications:pluck_for_filter:v3:'.$scope->value,
             self::CACHE_TTL_SECONDS,
-            fn (): Collection => $this->applicationRepository->pluckForFilter($scope)
-        );
+            fn (): array => $this->applicationRepository->pluckForFilter($scope)->all(),
+        ));
     }
 }
