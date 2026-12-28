@@ -120,8 +120,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-secret}
       REDIS_DB: ${REDIS_DB:-0}
       REVERB_APP_ID: ${REVERB_APP_ID:-maya-logs}
-      REVERB_APP_KEY: ${REVERB_APP_KEY:-maya-logs-key-change-me}
-      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-maya-logs-secret-change-me}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
       REVERB_HOST: ${REVERB_HOST}
       REVERB_PORT: ${REVERB_PORT:-443}
       REVERB_SCHEME: ${REVERB_SCHEME:-https}
@@ -227,7 +227,7 @@ services:
       VITE_REVERB_HOST: ${HOST_PREFIX}logs-reverb.${DOMAIN_SUFFIX}
       VITE_REVERB_PORT: ${VITE_REVERB_PORT:-443}
       VITE_REVERB_SCHEME: ${VITE_REVERB_SCHEME:-https}
-      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-maya-logs-key-change-me}
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
       MAYA_DEV_OVERRIDE_DIR: ${MAYA_DEV_OVERRIDE_DIR:-}
     volumes:
       - ./frontend:/app
