@@ -121,7 +121,8 @@ class LogIngestionService
         } catch (\Throwable $e) {
             Log::error('ConsumeLogs: failed to flush log batch', [
                 'count' => count($this->logBuffer),
-                'error' => $e->getMessage(),
+                // Solo la primera línea: en las siguientes PostgreSQL cita la fila (DETAIL).
+                'error' => strtok($e->getMessage(), "\n"),
             ]);
             throw $e;
         } finally {
