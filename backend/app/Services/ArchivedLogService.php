@@ -10,6 +10,7 @@ use App\Events\ArchivedLogWasDeleted;
 use App\Events\LogWasArchived;
 use App\Models\ArchivedLog;
 use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -18,6 +19,8 @@ use Throwable;
 
 class ArchivedLogService implements ArchivedLogServiceInterface
 {
+    use PublishesReadFailures;
+
     public function __construct(
         private ArchivedLogRepositoryInterface $archivedLogRepository,
         private ResilientLogPublisher $resilientLogPublisher,
@@ -72,13 +75,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
         try {
             return $this->archivedLogRepository->findOrFail($id);
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                'LAR-LOG-004',
-                ['archived_log_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, 'LAR-LOG-004', ['archived_log_id' => $id]);
             throw $e;
         }
     }
@@ -91,9 +88,9 @@ class ArchivedLogService implements ArchivedLogServiceInterface
      */
     public function updateArchivedFields(int $id, array $fields, string $actorUserId): ArchivedLogDto
     {
-        try {
-            $archivedLog = $this->loadModelOrFail($id);
+        $archivedLog = $this->loadModelOrFail($id);
 
+        try {
             $sanitized = array_map(
                 static fn ($value) => is_string($value) ? (blank($value) ? null : trim($value)) : $value,
                 $fields
@@ -138,8 +135,9 @@ class ArchivedLogService implements ArchivedLogServiceInterface
      */
     public function delete(int $id, string $actorUserId): void
     {
+        $archivedLog = $this->loadModelOrFail($id);
+
         try {
-            $archivedLog = $this->loadModelOrFail($id);
             $archivedLogId = $archivedLog->id;
 
             if (! $this->archivedLogRepository->delete($archivedLog)) {

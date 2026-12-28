@@ -9,6 +9,7 @@ use App\Models\ArchivedLog;
 use App\Models\Comment;
 use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\CommentContentSanitizerInterface;
 use App\Services\Contracts\CommentServiceInterface;
 use Illuminate\Support\LazyCollection;
@@ -20,6 +21,8 @@ use Throwable;
 
 final class CommentService implements CommentServiceInterface
 {
+    use PublishesReadFailures;
+
     private const CODE_NOT_FOUND = 'LAR-LOG-014';
 
     private const CODE_CREATE_FAILED = 'LAR-LOG-015';
@@ -44,13 +47,7 @@ final class CommentService implements CommentServiceInterface
         try {
             return CommentDto::fromModel($this->commentRepository->findOrFail($id));
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                self::CODE_NOT_FOUND,
-                ['comment_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, self::CODE_NOT_FOUND, ['comment_id' => $id]);
             throw $e;
         }
     }

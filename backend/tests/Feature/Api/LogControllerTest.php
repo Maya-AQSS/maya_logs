@@ -5,12 +5,14 @@ declare(strict_types=1);
 use App\Models\ArchivedLog;
 use App\Models\User;
 use App\Repositories\Contracts\LogRepositoryInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
+use Maya\Messaging\Publishers\LogPublisher;
 
 uses(RefreshDatabase::class);
 
@@ -390,3 +392,16 @@ it('el stream responde 500 si no puede leer los logs', function () {
 
     $this->get('/api/v1/logs/stream')->assertStatus(500);
 });
+
+// ─── incidencias al leer ────────────────────────────────────────────────────
+
+it('no publica una avería como un log que no existe', function (Throwable $error, int $status, string $codigo, string $gravedad) {
+    $this->mock(LogRepositoryInterface::class)->shouldReceive('findOrFailWithArchivedLogId')->andThrow($error);
+    $this->mock(LogPublisher::class)->shouldReceive('publish')->once()
+        ->withArgs(fn (string $severity, string $message, ?string $errorCode) => [$severity, $errorCode] === [$gravedad, $codigo]);
+
+    $this->getJson('/api/v1/logs/1')->assertStatus($status);
+})->with([
+    'avería' => [new RuntimeException('bd caída'), 500, 'LAR-LOG-021', 'high'],
+    'no existe' => [new ModelNotFoundException, 404, 'LAR-LOG-019', 'medium'],
+]);

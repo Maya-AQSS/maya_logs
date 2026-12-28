@@ -8,6 +8,7 @@ use App\Dtos\LogDto;
 use App\Dtos\LogFilterDto;
 use App\Enums\Severity;
 use App\Repositories\Contracts\LogRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\LogServiceInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ use Throwable;
 
 class LogService implements LogServiceInterface
 {
+    use PublishesReadFailures;
+
     private const AUDIT_ENTITY_TYPE = 'log';
 
     private const CODE_MARK_RESOLVED_FAILED = 'LAR-LOG-018';
@@ -44,13 +47,7 @@ class LogService implements LogServiceInterface
         try {
             return LogDto::fromModel($this->logRepository->findOrFail($id));
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                self::CODE_NOT_FOUND,
-                ['log_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, self::CODE_NOT_FOUND, ['log_id' => $id]);
             throw $e;
         }
     }
@@ -68,13 +65,7 @@ class LogService implements LogServiceInterface
                 'archived_log_id' => $result['archived_log_id'],
             ];
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                self::CODE_NOT_FOUND,
-                ['log_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, self::CODE_NOT_FOUND, ['log_id' => $id]);
             throw $e;
         }
     }

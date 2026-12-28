@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Dtos\ErrorCodeDto;
 use App\Models\ErrorCode;
 use App\Repositories\Contracts\ErrorCodeRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\ErrorCodeServiceInterface;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -15,6 +16,8 @@ use Throwable;
 
 class ErrorCodeService implements ErrorCodeServiceInterface
 {
+    use PublishesReadFailures;
+
     private const CODE_NOT_FOUND = 'LAR-LOG-010';
 
     private const CODE_CREATE_FAILED = 'LAR-LOG-011';
@@ -54,13 +57,7 @@ class ErrorCodeService implements ErrorCodeServiceInterface
         try {
             return ErrorCodeDto::fromModel($this->errorCodeRepository->findOrFail($id));
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                self::CODE_NOT_FOUND,
-                ['error_code_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, self::CODE_NOT_FOUND, ['error_code_id' => $id]);
             throw $e;
         }
     }

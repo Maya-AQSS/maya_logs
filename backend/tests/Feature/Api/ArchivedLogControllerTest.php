@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 use Maya\Auth\Middleware\RequirePermissionMiddleware;
+use Maya\Messaging\Publishers\LogPublisher;
 
 uses(RefreshDatabase::class);
 
@@ -206,3 +207,12 @@ it('guarda un cambio que como número sería el mismo', function () {
 
     $this->assertDatabaseHas('archived_logs', ['id' => $id, 'description' => '1.1']);
 });
+
+it('editar o borrar un archivado que no existe publica una sola incidencia', function (string $metodo) {
+    grantLogsPermission('archived-logs.update');
+    grantLogsPermission('archived-logs.delete');
+    $this->mock(LogPublisher::class)->shouldReceive('publish')->once()
+        ->withArgs(fn (string $severity, string $message, ?string $errorCode) => $errorCode === 'LAR-LOG-004');
+
+    $this->json($metodo, '/api/v1/archived-logs/99999', ['description' => 'x'])->assertNotFound();
+})->with(['PATCH', 'DELETE']);
