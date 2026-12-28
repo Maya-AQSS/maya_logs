@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 use Maya\Auth\Middleware\RequirePermissionMiddleware;
+use Maya\Profile\Dtos\UserProfileDto;
+use Maya\Profile\Enums\Locale;
+use Maya\Profile\Services\Contracts\UserProfileServiceInterface;
 
 uses(RefreshDatabase::class);
 
@@ -206,4 +209,16 @@ it('sabe si quien mira puede editar aunque la petición solo traiga el JWT', fun
     $request->attributes->set('jwt_user', ['id' => $this->userId]);
 
     expect((new CommentResource($comment))->resolve($request)['can_edit'])->toBeTrue();
+});
+
+it('si no se pueden leer los permisos, una acción da 503 y el listado se muestra sin borrar', function () {
+    $id = makeComment($this->archivedLogId, 'otra-persona');
+    $this->mock(UserProfileServiceInterface::class)->shouldReceive('getProfile')->andReturn(new UserProfileDto(
+        id: $this->userId, email: '', name: '', locale: Locale::Spanish,
+        extra: ['permissions' => [], '_status' => ['permissions' => 'unavailable']],
+    ));
+
+    $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertOk()->assertJsonPath('data.0.can_delete', false);
+    $this->deleteJson("/api/v1/comments/{$id}")->assertStatus(503);
+    $this->deleteJson("/api/v1/archived-logs/{$this->archivedLogId}")->assertStatus(503);
 });

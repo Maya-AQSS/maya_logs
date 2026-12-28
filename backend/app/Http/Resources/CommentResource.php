@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Maya\Auth\Middleware\JwtMiddleware;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * @property CommentDto $resource
@@ -26,7 +27,7 @@ class CommentResource extends JsonResource
         // El gate opera sobre el DTO (Opción A — DTO estricto): CommentPolicy está
         // registrada contra CommentDto, no contra el modelo Eloquent.
         $canEdit = $authUser !== null && Gate::forUser($authUser)->check('update', $dto);
-        $canDelete = $authUser !== null && Gate::forUser($authUser)->check('delete', $dto);
+        $canDelete = $authUser !== null && $this->canDelete($authUser, $dto);
 
         $payload = [
             'id' => $dto->id,
@@ -46,6 +47,16 @@ class CommentResource extends JsonResource
         }
 
         return $payload;
+    }
+
+    /** Si no se pueden leer los permisos, el comentario se muestra igual, sin el botón de borrar. */
+    private function canDelete(User $user, CommentDto $dto): bool
+    {
+        try {
+            return Gate::forUser($user)->check('delete', $dto);
+        } catch (ServiceUnavailableHttpException) {
+            return false;
+        }
     }
 
     /**
