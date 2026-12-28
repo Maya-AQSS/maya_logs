@@ -132,3 +132,22 @@ Los refactors que preservan comportamiento NO se registran aquí.
 - **Impacto en cliente**: positivo — formato de fecha coherente con el locale
   seleccionado sin necesidad de re-render adicional.
 - **Decidido por**: agente V2 dedup/seguridad (fase logs).
+
+## [LARAVEL-13] Respuestas que cambian al corregir la revisión de la rama
+
+- **Fecha**: 2026-12-28
+- **Severidad**: INFO
+- **Qué cambió**:
+  - `POST /logs/{id}/archive` de un log que no existe da 404 (antes, 500).
+  - `PATCH /archived-logs/{id}`: `url_tutorial` admite 500 caracteres, los de la columna (antes, hasta 2048 y un 500).
+  - `GET /archived-logs` con `severity` anidada da 422 (antes, 500).
+  - Los códigos de error admiten 255 caracteres en código y nombre, también en el filtro `error_code` de `/logs`.
+  - `date_to` sin hora incluye el día entero en `/logs` y `/archived-logs`.
+  - `/logs?sort_by=severity` ordena por gravedad, no por orden alfabético.
+  - Editar o borrar un comentario de un archivado borrado da 404, igual que leerlo.
+  - Un comentario con más de 40.000 etiquetas HTML da 422.
+  - `GET /logs/stream` da 500 si no puede leer los logs (antes, 200 sin datos).
+  - `errors_since_deploy` es `null` si el servicio no es una aplicación registrada (antes, 0).
+  - Si no se pueden leer los permisos, las acciones responden 503 (antes, 403). Solo desde la 0.24 de los paquetes.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: el frontend ya trata estos códigos; sus formularios usan los mismos límites.
