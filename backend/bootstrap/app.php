@@ -11,9 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         api: __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
         health: '/up',
     )
+    // Con `channels:` en withRouting habría otra /broadcasting/auth, fuera de la API y con sesión.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api/v1', 'middleware' => ['api', 'jwt']])
     ->withMiddleware(function (Middleware $middleware): void {
         // Registro común Maya: trustProxies('*') + HandleCors prepended al grupo
         // api (defaults del helper), más los alias y el prepend propios de logs.
