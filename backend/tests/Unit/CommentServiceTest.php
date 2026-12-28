@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\ArchivedLog;
 use App\Models\Comment;
 use App\Models\ErrorCode;
 use App\Models\User;
@@ -9,7 +10,7 @@ use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
 use App\Services\CommentService;
 use App\Services\Contracts\CommentContentSanitizerInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\LogPublisher;
@@ -104,9 +105,9 @@ it('listForCommentable returns array of CommentDtos', function () {
         ->shouldReceive('listForCommentable')
         ->with(ErrorCode::class, $commentable->id)
         ->once()
-        ->andReturn(new Collection([$c1, $c2]));
+        ->andReturn(LazyCollection::make([$c1, $c2]));
 
-    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id);
+    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id)->all();
 
     expect($result)->toHaveCount(2)
         ->and($result[0]->content)->toBe('<p>First</p>')
@@ -121,9 +122,9 @@ it('listForCommentable returns empty array when no comments', function () {
         ->shouldReceive('listForCommentable')
         ->with(ErrorCode::class, $commentable->id)
         ->once()
-        ->andReturn(new Collection([]));
+        ->andReturn(LazyCollection::empty());
 
-    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id);
+    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id)->all();
 
     expect($result)->toBeEmpty();
 });
@@ -320,4 +321,22 @@ it('delete delegates to repository', function () {
 
     // If no exception, the delete was called
     expect(true)->toBeTrue();
+});
+
+it('un fallo al preparar el aviso al dueño no impide crear el comentario', function () {
+    $comment = makeCommentModel('autora', '<p>hola</p>');
+    $this->mockRepo->shouldReceive('createForCommentable')->once()->andReturn($comment);
+    $archivedLogs = Mockery::mock(ArchivedLogRepositoryInterface::class);
+    $archivedLogs->shouldReceive('findOwnerNotificationData')->once()->andThrow(new RuntimeException('bd: conexión perdida'));
+    $logs = Mockery::mock(LogPublisher::class);
+    $logs->shouldReceive('publish')->once();
+    $service = new CommentService(
+        $this->mockRepo,
+        new ResilientLogPublisher($logs),
+        app(CommentContentSanitizerInterface::class),
+        Mockery::mock(NotificationPublisher::class),
+        $archivedLogs,
+    );
+
+    expect($service->createForCommentable(ArchivedLog::class, 1, 'autora', '<p>hola</p>')->content)->toBe('<p>hola</p>');
 });

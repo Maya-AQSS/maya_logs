@@ -84,6 +84,35 @@ it('returns comments for an archived log', function () {
     expect($response->json('data'))->toHaveCount(2);
 });
 
+it('lista muchos comentarios del más reciente al más antiguo, sin tenerlos todos en memoria', function () {
+    foreach (range(1, 20) as $i) {
+        DB::table('comments')->insert([
+            'commentable_type' => \App\Models\ArchivedLog::class,
+            'commentable_id'   => $this->archivedLogId,
+            'user_id'          => $this->userId,
+            'content'          => $i.str_repeat('x', 1024 * 1024),
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+    }
+
+    $response = $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertOk();
+    $orden = [];
+    memory_reset_peak_usage();
+    $antes = memory_get_usage();
+    ob_start(function (string $trozo) use (&$orden): string {
+        preg_match_all('/"content":"(\d+)/', $trozo, $m);
+        array_push($orden, ...$m[1]);
+
+        return '';
+    }, 1);
+    $response->baseResponse->sendContent();
+    ob_end_clean();
+
+    expect($orden)->toBe(array_map(strval(...), range(20, 1)))
+        ->and((memory_get_peak_usage() - $antes) / 1024 / 1024)->toBeLessThan(20);
+});
+
 it('returns 404 when archived log does not exist', function () {
     $response = $this->getJson('/api/v1/archived-logs/99999/comments');
 

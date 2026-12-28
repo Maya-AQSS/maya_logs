@@ -72,6 +72,6 @@ class CommentResource extends JsonResource
             return null;
         }
 
-        return app(UserRepositoryInterface::class)->findByKey($subject);
+        return app(UserRepositoryInterface::class)->findAuthenticatableByKey($subject);
     }
 }

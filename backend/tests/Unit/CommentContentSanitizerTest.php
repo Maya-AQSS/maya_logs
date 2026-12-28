@@ -150,3 +150,21 @@ it('aplica el perfil rich_comment de verdad', function (string $html, string $ex
     ],
     'conserva el resaltado' => ['<p><mark data-color="#ff0">m</mark></p>', '<p><mark data-color="#ff0">m</mark></p>'],
 ]);
+
+it('rechaza antes de sanear el HTML que agotaría la memoria', function (string $html) {
+    Purifier::shouldReceive('clean')->never();
+
+    expect(fn () => $this->sanitizer->sanitize($html))
+        ->toThrow(ValidationException::class, __('comments.editor.comment_too_large'));
+})->with([
+    'demasiadas etiquetas' => [str_repeat('<b>a</b>', 20_001)],
+    'más de 10 MB en total' => ['<img src="data:image/png;base64,'.str_repeat('A', 11 * 1024 * 1024).'">'],
+]);
+
+it('sanea un comentario con todas las etiquetas que admite', function () {
+    $html = str_repeat('<b>a</b>', 20_000);
+
+    memory_reset_peak_usage();
+    expect($this->sanitizer->sanitize($html))->toBe($html)
+        ->and(memory_get_peak_usage(true) / 1024 / 1024)->toBeLessThan(256);
+});

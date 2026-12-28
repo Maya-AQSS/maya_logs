@@ -14,8 +14,17 @@ final class CommentContentSanitizer implements CommentContentSanitizerInterface
 
     private const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
+    /**
+     * Cada etiqueta le cuesta a HTMLPurifier hasta 2 KB de memoria: con 1 MB de etiquetas cortas
+     * agotaba los 256 MB de PHP. El texto y las imágenes incrustadas apenas cuentan.
+     */
+    private const MAX_TAGS = 40_000;
+
     public function sanitize(string $rawContent): string
     {
+        $this->assertContentSize($rawContent);
+        $this->assertTagCount($rawContent);
+
         $sanitized = (string) Purifier::clean($rawContent, 'rich_comment');
 
         $this->assertNotBlank($sanitized);
@@ -41,6 +50,17 @@ final class CommentContentSanitizer implements CommentContentSanitizerInterface
     private function assertContentSize(string $html): void
     {
         if (strlen($html) <= self::MAX_COMMENT_BYTES) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'content' => __('comments.editor.comment_too_large'),
+        ]);
+    }
+
+    private function assertTagCount(string $html): void
+    {
+        if (substr_count($html, '<') <= self::MAX_TAGS) {
             return;
         }
 

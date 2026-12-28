@@ -11,8 +11,10 @@ use App\Http\Requests\Api\StoreCommentRequest;
 use App\Http\Resources\CommentResource;
 use App\Services\Contracts\CommentServiceInterface;
 use App\Services\PanelUserService;
+use Generator;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedJsonResponse;
 
 /**
  * CRUD de comentarios anidados bajo un padre comentable (`/{padre}/{id}/comments`),
@@ -42,13 +44,28 @@ abstract class AbstractCommentController extends Controller
      */
     abstract protected function assertParentExists(int $parentId): void;
 
-    public function index(int $parentId): AnonymousResourceCollection
+    /**
+     * `{"data": [...]}` comentario a comentario: con imágenes incrustadas, todos juntos pueden no
+     * caber en memoria.
+     */
+    public function index(Request $request, int $parentId): StreamedJsonResponse
     {
         $this->assertParentExists($parentId);
 
-        return CommentResource::collection(
-            $this->commentService->listForCommentable($this->commentableType(), $parentId),
-        );
+        $comments = $this->commentService->listForCommentable($this->commentableType(), $parentId);
+
+        return response()->streamJson(['data' => $this->eachResource($comments, $request)], encodingOptions: 0);
+    }
+
+    /**
+     * @param  iterable<CommentDto>  $comments
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function eachResource(iterable $comments, Request $request): Generator
+    {
+        foreach ($comments as $comment) {
+            yield (new CommentResource($comment))->resolve($request);
+        }
     }
 
     public function store(StoreCommentRequest $request, int $parentId): JsonResponse

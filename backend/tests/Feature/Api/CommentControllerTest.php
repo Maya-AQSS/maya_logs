@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Dtos\CommentDto;
+use App\Http\Resources\CommentResource;
+use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -173,4 +177,33 @@ it('returns 404 when deleting non-existent comment', function () {
     $response = $this->deleteJson('/api/v1/comments/99999');
 
     $response->assertNotFound();
+});
+
+// ─── casos límite ─────────────────────────────────────────────────────────────
+
+it('guarda saneado un comentario al editarlo', function () {
+    $id = makeComment($this->archivedLogId, $this->userId);
+
+    $this->patchJson("/api/v1/comments/{$id}", ['content' => '<p onclick="x()">hola</p><script>alert(1)</script>'])->assertOk();
+
+    $this->assertDatabaseHas('comments', ['id' => $id, 'content' => '<p>hola</p>']);
+});
+
+it('los comentarios de un archivado borrado no se leen, ni se editan, ni se borran', function () {
+    $id = makeComment($this->archivedLogId, $this->userId);
+    DB::table('archived_logs')->update(['deleted_at' => now()]);
+
+    $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertNotFound();
+    $this->patchJson("/api/v1/comments/{$id}", ['content' => 'Otro texto'])->assertNotFound();
+    $this->deleteJson("/api/v1/comments/{$id}")->assertNotFound();
+
+    $this->assertDatabaseHas('comments', ['id' => $id, 'content' => 'Original comment']);
+});
+
+it('sabe si quien mira puede editar aunque la petición solo traiga el JWT', function () {
+    $comment = CommentDto::fromModel(Comment::query()->findOrFail(makeComment($this->archivedLogId, $this->userId)));
+    $request = Request::create('/');
+    $request->attributes->set('jwt_user', ['id' => $this->userId]);
+
+    expect((new CommentResource($comment))->resolve($request)['can_edit'])->toBeTrue();
 });

@@ -11,6 +11,7 @@ use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
 use App\Services\Contracts\CommentContentSanitizerInterface;
 use App\Services\Contracts\CommentServiceInterface;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -54,14 +55,11 @@ final class CommentService implements CommentServiceInterface
         }
     }
 
-    public function listForCommentable(string $commentableType, int $commentableId): array
+    public function listForCommentable(string $commentableType, int $commentableId): LazyCollection
     {
-        $comments = $this->commentRepository->listForCommentable($commentableType, $commentableId);
-
-        return $comments
-            ->map(static fn (Comment $c): CommentDto => CommentDto::fromModel($c))
-            ->values()
-            ->all();
+        return $this->commentRepository
+            ->listForCommentable($commentableType, $commentableId)
+            ->map(static fn (Comment $c): CommentDto => CommentDto::fromModel($c));
     }
 
     public function createForCommentable(string $commentableType, int $commentableId, string $userId, string $rawContent): CommentDto
@@ -107,18 +105,16 @@ final class CommentService implements CommentServiceInterface
             return;
         }
 
-        $data = $this->archivedLogRepository->findOwnerNotificationData($commentableId);
-        if ($data === null) {
-            return;
-        }
-
-        $ownerId = $data['owner_id'];
-
-        if ($ownerId === null || $ownerId === $commentAuthorId) {
-            return;
-        }
+        $ownerId = null;
 
         try {
+            $data = $this->archivedLogRepository->findOwnerNotificationData($commentableId);
+            $ownerId = $data['owner_id'] ?? null;
+
+            if ($ownerId === null || $ownerId === $commentAuthorId) {
+                return;
+            }
+
             $this->notificationPublisher->send(
                 type: 'log.comment_added',
                 recipientId: $ownerId,
