@@ -23,9 +23,9 @@ class ErrorCode extends Model
     protected static function booted(): void
     {
         // booted() es el hook recomendado desde Laravel 8+.
-        // Cascade delete comments when error code is deleted
+        // Cascade delete comments when error code is deleted. Uno a uno: cada borrado se audita.
         static::deleting(function (self $errorCode) {
-            $errorCode->comments()->delete();
+            $errorCode->comments()->lazyById(10)->each(fn (Comment $comment) => $comment->delete());
         });
 
         // Invalida el cache del selector de error codes cuando se crea o edita uno.
