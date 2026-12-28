@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\LogNotStoredException;
 use App\Repositories\Contracts\LogIngestionRepositoryInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -59,8 +60,8 @@ class LogIngestionService
      *   - Returns normally  → message has been accepted; caller should ACK.
      *   - Throws {@see UnrecoverableIngestionException} → payload is invalid / app unknown;
      *     caller should drop (ACK) to avoid blocking the queue.
-     *   - Throws {@see QueryException} → infrastructure failure; caller should NACK so
-     *     the broker retries.
+     *   - Throws {@see LogNotStoredException} (a QueryException without the log contents) →
+     *     infrastructure failure; caller should NACK so the broker retries.
      *   - Throws any other {@see \Throwable} → unexpected failure; caller decides, but
      *     dropping is safest to avoid queue blockage.
      */
@@ -78,11 +79,7 @@ class LogIngestionService
                 line: $log->line,
             );
         } catch (QueryException $e) {
-            Log::error('ConsumeLogs: failed to resolve error code — infrastructure error', ['error' => $e->getMessage()]);
-            throw $e;
-        } catch (\Throwable $e) {
-            Log::error('ConsumeLogs: failed to resolve error code — unexpected error', ['error' => $e->getMessage()]);
-            throw $e;
+            throw LogNotStoredException::fromQuery($e);
         }
 
         $this->logBuffer[] = [
@@ -118,13 +115,8 @@ class LogIngestionService
 
         try {
             $this->repository->insertLogs($this->logBuffer);
-        } catch (\Throwable $e) {
-            Log::error('ConsumeLogs: failed to flush log batch', [
-                'count' => count($this->logBuffer),
-                // Solo la primera línea: en las siguientes PostgreSQL cita la fila (DETAIL).
-                'error' => strtok($e->getMessage(), "\n"),
-            ]);
-            throw $e;
+        } catch (QueryException $e) {
+            throw LogNotStoredException::fromQuery($e);
         } finally {
             $this->logBuffer = [];
         }
