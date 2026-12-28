@@ -34,7 +34,7 @@ final class ErrorCodeObserver
 
     public function updated(ErrorCode $errorCode): void
     {
-        $previous = array_intersect_key($errorCode->getOriginal(), $errorCode->getChanges());
+        $previous = array_intersect_key($errorCode->getRawOriginal(), $errorCode->getChanges());
 
         DB::afterCommit(fn () => $this->publish(
             'updated',
