@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api;
 
 use App\Dtos\LogFilterDto;
+use App\Http\Requests\Api\Concerns\NormalizesDateRange;
 use Maya\Http\Http\Requests\PaginatedFilterRequest;
 
 class ListLogsRequest extends PaginatedFilterRequest
 {
+    use NormalizesDateRange;
+
     protected function filterRules(): array
     {
         return [

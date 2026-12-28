@@ -324,3 +324,17 @@ it('archiveFromLogId throws ModelNotFoundException when log does not exist', fun
     expect(fn () => $this->repo->archiveFromLogId(99999, $this->user->id))
         ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });
+
+it('archivar bloquea los datos del log hasta terminar, para no archivarlos dos veces a la vez', function () {
+    $log = fn (string $message): int => DB::table('logs')->insertGetId([
+        'application_id' => $this->appId, 'severity' => 'high', 'message' => $message, 'resolved' => false, 'created_at' => now(),
+    ]);
+    $locks = fn (): int => DB::table('pg_locks')->where('locktype', 'advisory')->whereRaw('pid = pg_backend_pid()')->count();
+
+    $this->repo->archiveFromLogId($log('uno'), $this->user->id);
+    $this->repo->archiveFromLogId($log('uno'), $this->user->id);
+    expect($locks())->toBe(1);
+
+    $this->repo->archiveFromLogId($log('dos'), $this->user->id);
+    expect($locks())->toBe(2);
+})->skip(fn () => DB::getDriverName() !== 'pgsql', 'El bloqueo solo existe en PostgreSQL.');

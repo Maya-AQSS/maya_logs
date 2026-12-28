@@ -12,6 +12,7 @@ use App\Services\ArchivedFieldsValidator;
 use App\Services\SeverityRankingService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 class ArchivedLogRepository implements ArchivedLogRepositoryInterface
@@ -50,8 +51,8 @@ class ArchivedLogRepository implements ArchivedLogRepositoryInterface
             ->withStandardRelations()
             ->when($severities !== null && $severities !== [], fn ($q) => $q->whereIn('severity', $severities))
             ->when($applicationId !== null, fn ($q) => $q->where('application_id', $applicationId))
-            ->when($dateFrom !== null, fn ($q) => $q->where('archived_at', '>=', $dateFrom))
-            ->when($dateTo !== null, fn ($q) => $q->where('archived_at', '<=', $dateTo));
+            ->when($dateFrom !== null, fn ($q) => $q->where('archived_at', '>=', Date::parse($dateFrom)->utc()->toDateTimeString()))
+            ->when($dateTo !== null, fn ($q) => $q->where('archived_at', '<=', Date::parse($dateTo)->utc()->toDateTimeString()));
 
         $query = match ($sortBy) {
             'archived_at' => $query
@@ -61,8 +62,7 @@ class ArchivedLogRepository implements ArchivedLogRepositoryInterface
             'application' => $query
                 ->join('applications', 'archived_logs.application_id', '=', 'applications.id')
                 ->orderBy('applications.name', $sortDir)
-                ->orderByDesc('archived_logs.id')
-                ->select('archived_logs.*'),
+                ->orderByDesc('archived_logs.id'),
             'original_created_at' => $query
                 ->orderBy('original_created_at', $sortDir)
                 ->orderByDesc('id'),
@@ -152,6 +152,8 @@ class ArchivedLogRepository implements ArchivedLogRepositoryInterface
                 ->whereKey($logId)
                 ->firstOrFail();
 
+            $this->lockFingerprint($log);
+
             $existingArchived = ArchivedLog::query()
                 ->where('application_id', $log->application_id)
                 ->whereRaw('error_code_id IS NOT DISTINCT FROM ?', [$log->error_code_id])
@@ -180,5 +182,21 @@ class ArchivedLogRepository implements ArchivedLogRepositoryInterface
 
             return $archivedLog;
         });
+    }
+
+    /**
+     * Dos peticiones a la vez no archivan dos veces lo mismo: la segunda espera y encuentra el
+     * archivado de la primera. No basta con bloquear la fila del log, porque el archivado equivale a
+     * todos los logs con los mismos datos.
+     */
+    private function lockFingerprint(Log $log): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+            json_encode(['archived_log', $log->application_id, $log->error_code_id, $log->severity, $log->message]),
+        ]);
     }
 }

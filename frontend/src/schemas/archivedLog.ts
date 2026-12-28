@@ -11,6 +11,7 @@ export const archivedLogEditSchema = z.object({
   // Allow empty string; if filled, must be a valid URL.
   url_tutorial: z
     .string()
+    .max(500)
     .optional()
     .default('')
     .refine((v) => v === '' || /^https?:\/\/.+/i.test(v), 'URL inválida'),

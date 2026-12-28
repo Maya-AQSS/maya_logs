@@ -176,7 +176,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
     private function archivedLogSanitizedDiffersFromModel(ArchivedLog $archivedLog, array $sanitized): bool
     {
         foreach ($sanitized as $key => $value) {
-            if ($archivedLog->getAttribute($key) != $value) {
+            if ($archivedLog->getAttribute($key) !== $value) {
                 return true;
             }
         }

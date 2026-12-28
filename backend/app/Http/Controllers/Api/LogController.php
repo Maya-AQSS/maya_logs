@@ -11,6 +11,7 @@ use App\Http\Resources\LogResource;
 use App\Http\Resources\ResolveLogResultResource;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use App\Services\Contracts\LogServiceInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Maya\Auth\Support\JwtSubject;
@@ -82,6 +83,8 @@ class LogController extends Controller
                     'message' => __('logs.not_authorized'),
                 ],
             ], 403);
+        } catch (ModelNotFoundException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 

@@ -282,3 +282,53 @@ it('stream response contains event and data lines', function () {
     expect($content)->toContain('event: logs');
     expect($content)->toContain('data: ');
 });
+
+// ─── archivar ───────────────────────────────────────────────────────────────
+
+it('archiva un log a nombre de quien lo pide, lo audita una vez y no lo repite', function () {
+    grantLogsPermission('archived-logs.create');
+    $audits = recordAudits();
+    $log = makeLog(['message' => 'fallo', 'severity' => 'critical']);
+
+    $id = $this->postJson("/api/v1/logs/{$log}/archive")->assertCreated()
+        ->assertJsonPath('data.already_archived', false)->json('data.archived_log_id');
+    $this->assertDatabaseHas('archived_logs', [
+        'id' => $id, 'archived_by_id' => $this->userId, 'message' => 'fallo', 'severity' => 'critical',
+    ]);
+
+    $this->postJson("/api/v1/logs/{$log}/archive")->assertOk()
+        ->assertJsonPath('data.already_archived', true)->assertJsonPath('data.archived_log_id', $id);
+    $this->assertDatabaseCount('archived_logs', 1);
+    expect($audits)->toHaveCount(1)->and($audits[0]['user'])->toBe($this->userId);
+});
+
+it('archivar un log que no existe da 404', function () {
+    grantLogsPermission('archived-logs.create');
+
+    $this->postJson('/api/v1/logs/99999/archive')->assertNotFound();
+});
+
+it('filtra los logs archivados y los que no lo están, sin contar los archivados borrados', function (string $filtro, array $mensajes) {
+    $app = makeApplication();
+    foreach (['archivado', 'borrado', 'suelto'] as $mensaje) {
+        makeLog(['application_id' => $app, 'message' => $mensaje]);
+    }
+    foreach (['archivado' => null, 'borrado' => now()] as $mensaje => $borrado) {
+        DB::table('archived_logs')->insert([
+            'application_id' => $app, 'archived_by_id' => $this->userId, 'severity' => 'high', 'message' => $mensaje,
+            'original_created_at' => now(), 'archived_at' => now(), 'deleted_at' => $borrado,
+        ]);
+    }
+
+    $data = $this->getJson("/api/v1/logs?archived={$filtro}")->assertOk()->json('data');
+
+    expect(collect($data)->pluck('message')->sort()->values()->all())->toBe($mensajes);
+})->with([['only', ['archivado']], ['without', ['borrado', 'suelto']]]);
+
+it('el filtro «hasta» incluye el día elegido', function () {
+    $this->travelTo('2026-12-20 15:00:00');
+    makeLog(['created_at' => now()]);
+
+    $this->getJson('/api/v1/logs?date_from=2026-12-20&date_to=2026-12-20')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/v1/logs?date_to=2026-12-19')->assertOk()->assertJsonCount(0, 'data');
+});

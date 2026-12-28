@@ -312,6 +312,7 @@ class LogRepository implements LogRepositoryInterface
     {
         return $query
             ->from('archived_logs')
+            ->whereNull('archived_logs.deleted_at')
             ->whereColumn('archived_logs.application_id', 'logs.application_id')
             ->whereRaw('archived_logs.error_code_id IS NOT DISTINCT FROM logs.error_code_id')
             ->whereColumn('archived_logs.severity', 'logs.severity')
