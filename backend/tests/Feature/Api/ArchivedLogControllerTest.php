@@ -211,8 +211,13 @@ it('guarda un cambio que como número sería el mismo', function () {
 it('editar o borrar un archivado que no existe publica una sola incidencia', function (string $metodo) {
     grantLogsPermission('archived-logs.update');
     grantLogsPermission('archived-logs.delete');
-    $this->mock(LogPublisher::class)->shouldReceive('publish')->once()
-        ->withArgs(fn (string $severity, string $message, ?string $errorCode) => $errorCode === 'LAR-LOG-004');
+    $codigos = [];
+    $this->mock(LogPublisher::class)->shouldReceive('publish')
+        ->andReturnUsing(function (string $severity, string $message, ?string $errorCode) use (&$codigos): void {
+            $codigos[] = $errorCode;
+        });
 
     $this->json($metodo, '/api/v1/archived-logs/99999', ['description' => 'x'])->assertNotFound();
+
+    expect($codigos)->toBe(['LAR-LOG-004']);
 })->with(['PATCH', 'DELETE']);

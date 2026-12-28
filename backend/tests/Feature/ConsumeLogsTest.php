@@ -292,7 +292,7 @@ it('los logs de un código borrado o renombrado no se pierden ni cambian de cód
 
     expect($r['ack'])->toBe(2);
     $codigo = DB::table('logs')->join('error_codes', 'error_codes.id', '=', 'logs.error_code_id')
-        ->where('message', 'y')->value('code');
+        ->where('message', 'y')->whereColumn('error_codes.application_id', 'logs.application_id')->value('code');
     expect($codigo)->toBe('E1');
 })->with([
     'borrado' => [fn () => DB::table('error_codes')->delete()],

@@ -6,6 +6,7 @@ use App\Repositories\Contracts\LogRepositoryInterface;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -70,10 +71,14 @@ it('no publica por debajo del umbral, fuera de la ventana ni reglas de otra apli
 it('una regla que falla se registra y no queda como ejecutada', function (Closure $averia) {
     makeRule(['params' => json_encode(['threshold' => 0])]);
     $averia();
-    Log::shouldReceive('error')->once()->withArgs(fn (string $message) => $message === 'notifications.rule_execution_failed');
+    $avisos = [];
+    Log::listen(function (MessageLogged $log) use (&$avisos): void {
+        $avisos[] = $log->message;
+    });
 
     $this->artisan('notifications:evaluate-rules')->expectsOutputToContain('Published 0')->assertSuccessful();
 
+    expect($avisos)->toBe(['notifications.rule_execution_failed']);
     $this->assertDatabaseCount('notification_rule_runs', 0);
 })->with([
     'al contar' => [fn () => test()->mock(LogRepositoryInterface::class)
