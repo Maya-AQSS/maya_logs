@@ -13,3 +13,10 @@ Artisan::command('inspire', function () {
 Schedule::command('notifications:evaluate-rules')
     ->everyMinute()
     ->withoutOverlapping(5);
+
+// Los avisos y la auditoría que RabbitMQ no aceptó esperan en la cola de Laravel, y en producción el
+// worker solo consume logs.ingest: sin esto no se reintentarían nunca.
+Schedule::command('queue:work --stop-when-empty --max-time=50')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->runInBackground();

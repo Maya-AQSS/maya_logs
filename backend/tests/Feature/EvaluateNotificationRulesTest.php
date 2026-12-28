@@ -97,13 +97,17 @@ it('avisa una vez por hora de una regla mal configurada', function (array $rule,
     'cron no válido' => [['schedule_cron' => 'cada hora'], 'invalid schedule_cron'],
 ]);
 
-it('el planificador llama a una orden que existe', function () {
+it('el planificador evalúa las reglas y vacía la cola de reintentos', function () {
     $this->artisan('schedule:list')->assertSuccessful();
 
     $commands = array_keys(app(Kernel::class)->all());
-    foreach (app(Schedule::class)->events() as $event) {
-        expect($commands)->toContain(Str::of($event->command)->afterLast("'artisan' ")->before(' ')->toString());
-    }
+    $scheduled = array_map(
+        fn ($event) => Str::of($event->command)->afterLast("'artisan' ")->before(' ')->toString(),
+        app(Schedule::class)->events(),
+    );
+
+    expect($scheduled)->toBe(['notifications:evaluate-rules', 'queue:work'])
+        ->and(array_diff($scheduled, $commands))->toBe([]);
 });
 
 it('no siembra datos de prueba en producción', function () {
