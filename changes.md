@@ -149,5 +149,6 @@ Los refactors que preservan comportamiento NO se registran aquí.
   - `GET /logs/stream` da 500 si no puede leer los logs (antes, 200 sin datos).
   - `errors_since_deploy` es `null` si el servicio no es una aplicación registrada (antes, 0).
   - Si no se pueden leer los permisos, las acciones responden 503 (antes, 403). Solo desde la 0.24 de los paquetes.
+  - Un `Accept-Language` en valenciano (`ca`) recibe los mensajes en valenciano (antes, en castellano).
 - **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
 - **Impacto en cliente**: el frontend ya trata estos códigos; sus formularios usan los mismos límites.
