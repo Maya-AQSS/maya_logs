@@ -8,7 +8,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Evaluate scheduled notification rules every minute
+// Evaluate scheduled notification rules every minute. El bloqueo caduca a los 5 minutos: por defecto
+// dura un día, y si el proceso muere a mitad las reglas dejarían de evaluarse.
 Schedule::command('notifications:evaluate-rules')
     ->everyMinute()
-    ->withoutOverlapping();
+    ->withoutOverlapping(5);

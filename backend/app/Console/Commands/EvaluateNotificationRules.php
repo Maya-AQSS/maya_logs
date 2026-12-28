@@ -13,6 +13,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Support\MessagingConfig;
@@ -43,7 +44,13 @@ class EvaluateNotificationRules extends Command
 
         foreach (NotificationRule::query()->forApp($app)->get() as $rule) {
             try {
-                if (! isset(self::EVALUATORS[$rule->evaluator_key]) || ! $this->isDue($rule, $now)) {
+                if (($problem = $this->misconfiguration($rule)) !== null) {
+                    $this->warnMisconfigured($rule, $problem);
+
+                    continue;
+                }
+
+                if (! $this->isDue($rule, $now)) {
                     continue;
                 }
 
@@ -70,17 +77,34 @@ class EvaluateNotificationRules extends Command
         return self::SUCCESS;
     }
 
+    private function misconfiguration(NotificationRule $rule): ?string
+    {
+        return match (true) {
+            ! isset(self::EVALUATORS[$rule->evaluator_key]) => 'unknown evaluator_key',
+            ! CronExpression::isValidExpression((string) $rule->schedule_cron) => 'invalid schedule_cron',
+            default => null,
+        };
+    }
+
+    /** Una vez por hora: la orden se ejecuta cada minuto. */
+    private function warnMisconfigured(NotificationRule $rule, string $problem): void
+    {
+        if (Cache::add("notification_rule_misconfigured:{$rule->id}", true, now()->addHour())) {
+            Log::warning('notifications.rule_misconfigured', [
+                'rule_id' => $rule->id,
+                'problem' => $problem,
+                'evaluator_key' => $rule->evaluator_key,
+                'schedule_cron' => $rule->schedule_cron,
+            ]);
+        }
+    }
+
     private function isDue(NotificationRule $rule, Carbon $now): bool
     {
-        $cron = (string) $rule->schedule_cron;
-        if (! CronExpression::isValidExpression($cron)) {
-            return false;
-        }
-
         $lastRun = NotificationRuleRun::query()->whereKey($rule->id)->value('last_run_at');
         $since = $lastRun !== null ? Carbon::parse($lastRun) : $now->copy()->subYear();
 
-        return (new CronExpression($cron))->getNextRunDate($since->toDateTimeString()) <= $now;
+        return (new CronExpression((string) $rule->schedule_cron))->getNextRunDate($since->toDateTimeString()) <= $now;
     }
 
     private function stampRun(int $ruleId, Carbon $now): void

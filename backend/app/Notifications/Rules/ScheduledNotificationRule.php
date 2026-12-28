@@ -11,6 +11,9 @@ interface ScheduledNotificationRule
     /**
      * Evaluate the rule with the dashboard-configured params and publish.
      *
+     * Si falla tiene que lanzar: quien la llama lo registra y no la da por ejecutada, así que se
+     * vuelve a evaluar al minuto siguiente.
+     *
      * @param  array<string, mixed>  $params
      * @return int Number of notifications published
      */
