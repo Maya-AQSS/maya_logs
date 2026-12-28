@@ -39,12 +39,18 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Un puerto cerrado: si RABBITMQ_HOST resuelve (en Docker), cada publicación de la suite
+             esperaría al broker de desarrollo. También en <server>, que manda sobre <env> en env(). -->
+        <env name="RABBITMQ_HOST" value="127.0.0.1" force="true"/>
+        <env name="RABBITMQ_PORT" value="1" force="true"/>
+        <server name="RABBITMQ_HOST" value="127.0.0.1" force="true"/>
+        <server name="RABBITMQ_PORT" value="1" force="true"/>
     </php>
 
 </phpunit>
     <!--
 
-    Configuración de PHPUnit para CI contra PostgreSQL 18.
+    Configuración de PHPUnit para CI contra PostgreSQL 17.
     Uso local:  php artisan test -c phpunit-pgsql.xml
     Uso en CI:  ver .github/workflows/run-tests.yml
 

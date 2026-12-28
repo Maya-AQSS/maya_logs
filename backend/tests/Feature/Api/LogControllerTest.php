@@ -195,11 +195,7 @@ it('filters resolved logs', function () {
     // ListLogsRequest acepta 'resolved' ∈ {only, unresolved} (no 0/1).
     $response = $this->getJson('/api/v1/logs?resolved=only');
 
-    $response->assertOk();
-    $resolvedValues = collect($response->json('data'))->pluck('resolved')->all();
-    foreach ($resolvedValues as $resolved) {
-        expect($resolved)->toBeTrue();
-    }
+    $response->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.resolved', true);
 });
 
 it('respects per_page parameter', function () {

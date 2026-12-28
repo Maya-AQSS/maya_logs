@@ -8,14 +8,14 @@ on:
 
 jobs:
   tests:
-    name: Feature & Unit tests — PostgreSQL 18
+    name: Feature & Unit tests — PostgreSQL 17
     runs-on: ubuntu-latest
 
     # Exime el boot-guard AMQP durante package:discover (sin RABBITMQ_* en CI).
     # Además, .env.example interpola ${HOST_PREFIX}/${DOMAIN_SUFFIX}/${MAYA_SLOT*}
     # (los inyecta el slot de dev); sin definirlas, APP_URL/REVERB_HOST quedan
     # malformados ("Invalid URI: Host is malformed") y el boot de artisan peta.
-    # Los tests corren sobre sqlite (phpunit.xml), así que basta con valores
+    # Los tests usan la BD de phpunit-pgsql.xml, así que basta con valores
     # válidos para la interpolación.
     env:
       APP_ENV: testing
@@ -85,7 +85,7 @@ jobs:
       # No hace falta un paso explícito de migrate aquí.
       # Usamos el binario de Pest directamente para evitar que artisan test
       # pase --configuration implícitamente y colisione con el nuestro.
-      - name: Run tests against PostgreSQL 18
+      - name: Run tests against PostgreSQL 17
         run: ./vendor/bin/pest --configuration=phpunit-pgsql.xml
         env:
           # Estas variables de entorno son redundantes con phpunit-pgsql.xml
