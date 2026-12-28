@@ -21,10 +21,10 @@ class StoreErrorCodeRequest extends FormRequest
             'code' => [
                 'required',
                 'string',
-                'max:50',
+                'max:255',
                 Rule::unique('error_codes')->where('application_id', $this->input('application_id')),
             ],
-            'name' => ['required', 'string', 'max:200'],
+            'name' => ['required', 'string', 'max:255'],
             'file' => ['nullable', 'string', 'max:255'],
             'line' => ['nullable', 'integer', 'min:1'],
             'description' => ['nullable', 'string', 'max:5000'],

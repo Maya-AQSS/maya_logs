@@ -17,7 +17,7 @@ class ListLogsRequest extends PaginatedFilterRequest
             'application_id' => ['nullable', 'integer'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
-            'error_code' => ['nullable', 'string', 'max:50'],
+            'error_code' => ['nullable', 'string', 'max:255'],
             'archived' => ['nullable', 'string', 'in:only,without'],
             'resolved' => ['nullable', 'string', 'in:only,unresolved'],
             'search' => ['nullable', 'string', 'max:255'],

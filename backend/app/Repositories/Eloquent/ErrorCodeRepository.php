@@ -66,15 +66,15 @@ class ErrorCodeRepository implements ErrorCodeRepositoryInterface
             ->when($escapedSearch !== null, function ($query) use ($driver, $escapedSearch) {
                 $pattern = '%'.$escapedSearch.'%';
 
-                [$codeExpr, $codeBindings] = AccentFold::sqlFoldedLowerColumn('code', $driver);
-                [$nameExpr, $nameBindings] = AccentFold::sqlFoldedLowerColumn('name', $driver);
+                [$codeExpr, $codeBindings] = AccentFold::sqlFoldedLowerColumn('error_codes.code', $driver);
+                [$nameExpr, $nameBindings] = AccentFold::sqlFoldedLowerColumn('error_codes.name', $driver);
 
                 $query->where(function ($query) use ($pattern, $codeExpr, $codeBindings, $nameExpr, $nameBindings) {
                     $query->whereRaw("{$codeExpr} LIKE ?", [...$codeBindings, $pattern])
                         ->orWhereRaw("{$nameExpr} LIKE ?", [...$nameBindings, $pattern]);
                 });
             })
-            ->when($filterApp, fn ($query, $filterApp) => $query->where('application_id', $filterApp))
+            ->when($filterApp, fn ($query, $filterApp) => $query->where('error_codes.application_id', $filterApp))
             ->when(
                 $sortColumn !== null,
                 fn ($q) => $q->orderBy($sortColumn, $sortDir),

@@ -12,8 +12,8 @@ import { z } from 'zod';
  */
 export const errorCodeFormSchema = z.object({
   application_id: z.string().min(1, 'Selecciona una aplicación'),
-  code: z.string().min(1, 'Requerido').max(50),
-  name: z.string().min(1, 'Requerido').max(200),
+  code: z.string().min(1, 'Requerido').max(255),
+  name: z.string().min(1, 'Requerido').max(255),
   file: z.string().max(255).optional().default(''),
   // Empty string allowed; if filled, must be a positive integer.
   line: z

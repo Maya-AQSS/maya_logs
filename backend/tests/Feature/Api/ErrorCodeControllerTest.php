@@ -245,3 +245,25 @@ it('returns 404 when deleting non-existent error code', function () {
 
     $response->assertNotFound();
 });
+
+it('busca y ordena códigos por aplicación a la vez', function (string $consulta) {
+    makeErrorCode($this->appId, ['code' => 'E1', 'name' => 'uno']);
+    makeErrorCode($this->appId, ['code' => 'E2', 'name' => 'dos']);
+
+    $this->getJson("/api/v1/error-codes?search=uno&{$consulta}")
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 'E1');
+})->with([
+    'filtro' => [fn () => "application_id={$this->appId}"],
+    'orden' => ['sort_by=application'],
+]);
+
+it('edita y filtra por un código tan largo como los que crea la ingesta', function () {
+    $codigo = 'App\\Exceptions\\'.str_repeat('X', 240);
+    $id = makeErrorCode($this->appId, ['code' => $codigo, 'name' => $codigo]);
+    DB::table('logs')->insert(['application_id' => $this->appId, 'error_code_id' => $id, 'severity' => 'low', 'message' => 'm', 'resolved' => false]);
+
+    $this->putJson("/api/v1/error-codes/{$id}", [
+        'application_id' => $this->appId, 'code' => $codigo, 'name' => $codigo, 'description' => 'con descripción',
+    ])->assertOk();
+    $this->getJson('/api/v1/logs?'.http_build_query(['error_code' => $codigo]))->assertOk()->assertJsonCount(1, 'data');
+});
