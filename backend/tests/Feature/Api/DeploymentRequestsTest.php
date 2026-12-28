@@ -187,6 +187,33 @@ it('takes to production only versions that have been tested', function () {
         ->assertJsonPath('data.tag', null);
 });
 
+it('does not take to production what may no longer work in development', function (array $dev, int $days) {
+    config(['deployments.environment' => 'prod']);
+    reportEnvironment('dev', ['running_version' => NEWEST, ...$dev], ['tag' => 'v1.1.0']);
+    $this->travel($days)->days();
+    reportEnvironment('prod');
+
+    askChange(environment: 'prod')->assertJsonPath('errors.version.0', __('deployments.not_tested'));
+})->with([
+    'its agent has gone silent' => [[], 3],
+    'its health is unknown' => [['health' => 'unknown'], 0],
+]);
+
+it('tells going up from going back when what runs is not among the reported versions', function (string $runs, string $since, string $version, string $action, array $missing, int $status) {
+    reportEnvironment('dev', ['running_version' => $runs, 'deployed_at' => $since]);
+    DB::table('user_resolved_permissions')->whereIn('permission_slug', $missing)->delete();
+
+    askChange($version, action: $action)->assertStatus($status);
+})->with([
+    'its number is higher: not up' => ['2.0.0', '2026-12-22T11:00:00Z', OLDEST, 'deploy', ['deployments.rollback'], 422],
+    'its number is higher: back' => ['2.0.0', '2026-12-22T11:00:00Z', OLDEST, 'rollback', ['deployments.promote'], 201],
+    'its main build is older: up' => ['0.0.0-main.9.gbbbbbbb', '2026-12-22T11:55:00Z', NEWEST, 'deploy', ['deployments.rollback'], 201],
+    'released after it was deployed: up' => ['2.0.0', '2026-12-22T11:00:00Z', NEWEST, 'deploy', ['deployments.rollback'], 201],
+    'impossible to know: up' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'deploy', ['deployments.rollback'], 403],
+    'impossible to know: back' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'rollback', ['deployments.promote'], 403],
+    'impossible to know, with both permissions' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'rollback', [], 201],
+]);
+
 it('publishes an untagged version with the number the user saw', function () {
     config(['deployments.environment' => 'prod']);
     reportEnvironment('dev', ['running_version' => NEWEST], ['next_version' => '1.1.0']);
@@ -260,6 +287,23 @@ it('gives up on a change whose agent went silent, but not on a long one', functi
     $this->getJson('/api/v1/deployments/maya-audit/requests')
         ->assertJsonPath('data.0.status', 'failed')
         ->assertJsonPath('data.0.message', __('deployments.silent'));
+});
+
+it('believes an agent that comes back to say how the change ended', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    $this->getJson('/api/v1/deployments/maya-audit/requests')->assertJsonPath('data.0.message', __('deployments.silent'));
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+
+    $this->getJson("/api/v1/deployments/requests/{$id}")
+        ->assertJsonPath('data.status', 'done')
+        ->assertJsonPath('data.message', null)
+        ->assertJsonPath('data.elapsed_seconds', 660);
+    tellProgress('dev', $id, ['status' => 'failed'])->assertConflict();
 });
 
 it('keeps each agent to its own environment', function () {

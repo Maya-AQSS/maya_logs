@@ -189,6 +189,22 @@ it('always lists what runs, even if nobody reports it as a version', function ()
         ->and(auditVersions()[0]['steps']['prod']['current'])->toBeTrue();
 });
 
+it('lists what runs in its place by number, if nobody reports it as a version', function () {
+    reportVersions('dev', ['running_version' => '0.9.0', 'deployed_at' => '2026-12-22T11:55:00Z'], auditReleases());
+
+    expect(array_column(auditVersions(), 'version'))->toBe(['0.0.0-main.17.gaaaaaaa', '1.0.0', '0.9.0']);
+
+    reportVersions('dev', ['running_version' => '2.0.0', 'deployed_at' => '2026-12-22T11:55:00Z'], auditReleases());
+    expect(array_column(auditVersions(), 'version'))->toBe(['2.0.0', '0.0.0-main.17.gaaaaaaa', '1.0.0']);
+});
+
+it('treats an empty stage or rollout as missing', function () {
+    reportVersions('dev', ['rollout' => (object) []], auditReleases(['image_status' => 'unknown', 'stages' => ['image' => (object) []]]));
+
+    expect(auditVersions()[0]['steps']['image']['state'])->toBe('none');
+    $this->getJson('/api/v1/deployments')->assertOk();
+});
+
 it('hands over the commands of each environment', function () {
     reportVersions('prod', ['commands' => ['tag' => 'gh api … {tag}', 'deploy' => 'aplicar.sh {version}']]);
 

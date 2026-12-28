@@ -8,9 +8,11 @@ use App\Dtos\DeploymentVersionDto;
 use App\Enums\DeploymentAction;
 use App\Enums\DeploymentChangeMode;
 use App\Enums\DeploymentRequestStatus;
+use App\Enums\DeploymentStatus;
 use App\Enums\DeploymentStepState;
 use App\Http\Resources\DeploymentRequestResource;
 use App\Models\DeploymentRequest;
+use App\Models\DeploymentState;
 use App\Models\User;
 use App\Repositories\Contracts\DeploymentRepositoryInterface;
 use App\Repositories\Contracts\DeploymentRequestRepositoryInterface;
@@ -18,6 +20,8 @@ use App\Services\Contracts\DeploymentRequestServiceInterface;
 use App\Services\Contracts\DeploymentServiceInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,6 +30,8 @@ use Illuminate\Validation\ValidationException;
  */
 class DeploymentRequestService implements DeploymentRequestServiceInterface
 {
+    private const SILENT = 'deployments.silent';
+
     public function __construct(
         private DeploymentRequestRepositoryInterface $requests,
         private DeploymentRepositoryInterface $deployments,
@@ -48,7 +54,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 $this->conflict('busy');
             }
 
-            $target = $this->check($versions, $environment, $action, $version);
+            $target = $this->check($service, $versions, $environment, $action, $version);
             // Lo que ya estuvo en producción se publicó en su día, aunque hoy no conste su etiqueta.
             $publishes = $environment === 'prod' && $mode === DeploymentChangeMode::Real
                 && $target->prod?->state !== DeploymentStepState::Past && $target->release->missingTags() !== '';
@@ -118,12 +124,20 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
             if ($request === null || $request->environment !== $environment) {
                 abort(404);
             }
-            if ($request->status !== DeploymentRequestStatus::Running) {
+            $status = DeploymentRequestStatus::from($report['status']);
+            // Se dio por fallida porque el agente calló: si al final dice cómo acabó, manda lo que dice.
+            $cameBack = $request->status === DeploymentRequestStatus::Failed && $request->message === self::SILENT && ! $status->isOpen();
+            if ($request->status !== DeploymentRequestStatus::Running && ! $cameBack) {
+                Log::warning('deployments.report_after_close', [
+                    'request_id' => $request->id,
+                    'status' => $request->status->value,
+                    'reported' => $status->value,
+                ]);
                 $this->conflict('finished');
             }
 
-            $status = DeploymentRequestStatus::from($report['status']);
             $request->fill([
+                ...($cameBack ? ['message' => null] : []),
                 ...array_intersect_key($report, array_flip(['message', 'url', 'log'])),
                 'status' => $status,
                 'finished_at' => $status->isOpen() ? null : now(),
@@ -142,7 +156,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
      *
      * @param  list<DeploymentVersionDto>  $versions
      */
-    private function check(array $versions, string $environment, DeploymentAction $action, string $version): DeploymentVersionDto
+    private function check(string $service, array $versions, string $environment, DeploymentAction $action, string $version): DeploymentVersionDto
     {
         $index = $current = null;
         foreach ($versions as $i => $candidate) {
@@ -159,12 +173,10 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
         if ($index === $current) {
             $this->reject('already_running');
         }
-        // La lista va de la más nueva a la más antigua. Quien pide volver atrás no puede acabar subiendo, ni al revés.
-        if (($current !== null && $index > $current) !== ($action === DeploymentAction::Rollback)) {
-            $this->reject('wrong_direction');
-        }
 
         $target = $versions[$index];
+        $this->checkDirection($target, $current === null ? null : $versions[$current], $current !== null && $index > $current, $action);
+
         if ($environment === 'dev') {
             if ($target->image->state !== DeploymentStepState::Ok) {
                 $this->reject('no_image');
@@ -176,12 +188,49 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
         if ($target->registry->state !== DeploymentStepState::Ok) {
             $this->reject('no_image');
         }
-        $worksInDev = $target->dev !== null && $target->dev->current && $target->dev->state === DeploymentStepState::Ok;
+        $worksInDev = $target->dev !== null && $target->dev->current && $target->dev->state === DeploymentStepState::Ok
+            && $this->isKnownToWorkInDev($service);
         if (! $worksInDev && $target->prod?->state !== DeploymentStepState::Past) {
             $this->reject('not_tested');
         }
 
         return $target;
+    }
+
+    /**
+     * Quien pide volver atrás no puede acabar subiendo, ni al revés: cada cosa tiene su permiso. Si no se sabe cuál de las
+     * dos es, hacen falta los dos.
+     *
+     * @param  bool  $isOlder  según la lista, que va de la más nueva a la más antigua
+     */
+    private function checkDirection(DeploymentVersionDto $target, ?DeploymentVersionDto $running, bool $isOlder, DeploymentAction $action): void
+    {
+        // La que corre no está entre las que informa el agente: su sitio en la lista puede ser una suposición.
+        if ($running !== null && ! $running->release->exists) {
+            $isNewer = DeploymentVersions::isNewerThanRunning($target->release, $running->release);
+            if ($isNewer === null) {
+                foreach (DeploymentAction::cases() as $needed) {
+                    Gate::authorize('create', [DeploymentRequest::class, $needed]);
+                }
+
+                return;
+            }
+            $isOlder = ! $isNewer;
+        }
+
+        if ($isOlder !== ($action === DeploymentAction::Rollback)) {
+            $this->reject('wrong_direction');
+        }
+    }
+
+    /** Lo último que se supo de desarrollo no basta si su agente ha callado, ni si no pudo comprobar la salud. */
+    private function isKnownToWorkInDev(string $service): bool
+    {
+        $dev = $this->deployments->states()->first(
+            fn (DeploymentState $state): bool => $state->service === $service && $state->environment === 'dev',
+        );
+
+        return $dev !== null && ! $dev->isStale() && $dev->health === DeploymentStatus::Ok;
     }
 
     /** El número que se publica es el que ha visto quien lo pide: si entretanto le toca otro, tiene que volver a mirarlo. */
@@ -203,7 +252,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
             now()->subSeconds((int) config('deployments.requests.claim_within_seconds')),
             'deployments.not_claimed',
             now()->subSeconds((int) config('deployments.requests.silent_after_seconds')),
-            'deployments.silent',
+            self::SILENT,
         );
     }
 

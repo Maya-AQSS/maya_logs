@@ -6,6 +6,8 @@ use App\Models\DeploymentEvent;
 use App\Models\DeploymentRelease;
 use App\Models\DeploymentState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
@@ -153,4 +155,40 @@ it('writes the failure of a new version', function () {
 
     expect(DeploymentEvent::orderBy('id')->get()->map(fn ($e) => "{$e->type->value} {$e->to_version}")->all())
         ->toBe(['deployed 1.0.0', 'failed 1.0.0', 'deployed 1.1.0', 'failed 1.1.0']);
+});
+
+it('does not write a deployment that did not happen when a service comes back to the reports', function () {
+    reportDeployment();
+    reportDeployment(['service' => 'maya-dms']);
+    reportDeployment();
+    expect(DeploymentEvent::where('service', 'maya-audit')->count())->toBe(1);
+
+    reportDeployment(['service' => 'maya-dms']);
+    reportDeployment(['running_version' => '1.1.0']);
+    expect(DeploymentEvent::where('service', 'maya-audit')->latest('id')->first())
+        ->from_version->toBe('1.0.0')->to_version->toBe('1.1.0');
+});
+
+it('stores a long list of versions with a handful of queries, and the last one wins', function () {
+    $release = fn (string $version, string $title): array => ['service' => 'maya-audit', 'version' => $version, 'title' => $title];
+    $releases = array_map(fn (int $i): array => $release("1.0.{$i}", 'uno'), range(1, 199));
+    $report = fn (array $releases) => $this->withToken(str_repeat('d', 40))
+        ->postJson('/api/v1/deployments/report', ['releases' => $releases])->assertNoContent();
+
+    $report([...$releases, $release('1.0.199', 'dos')]);
+    DB::enableQueryLog();
+    $report($releases);
+
+    expect(DB::getQueryLog())->toHaveCount(2)
+        ->and(DeploymentRelease::count())->toBe(199)
+        ->and(DeploymentRelease::where('version', '1.0.199')->value('title'))->toBe('uno');
+});
+
+it('says when an agent token is ignored for being too short', function () {
+    config(['deployments.tokens' => ['dev' => str_repeat('d', 40), 'prod' => 'corta']]);
+    Log::shouldReceive('warning')->once()
+        ->withArgs(fn (string $message, array $context) => $message === 'deployments.token_too_short' && $context['environments'] === ['prod']);
+
+    $this->withToken('corta')->postJson('/api/v1/deployments/report', [])->assertUnauthorized();
+    $this->withToken('corta')->postJson('/api/v1/deployments/report', [])->assertUnauthorized();
 });

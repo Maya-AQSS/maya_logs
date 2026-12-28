@@ -40,21 +40,22 @@ class DeploymentService implements DeploymentServiceInterface
             }
 
             $releases = $report['releases'] ?? [];
-            foreach ($releases as $release) {
-                $this->deployments->saveRelease($release['service'], $release['version'], [
-                    'tag' => $release['tag'] ?? null,
-                    'commit' => $release['commit'] ?? null,
-                    'released_at' => $this->date($release['released_at'] ?? null),
-                    'image_status' => $release['image_status'] ?? DeploymentStatus::Unknown->value,
-                    'image_url' => $release['image_url'] ?? null,
-                    'registry_status' => $release['registry_status'] ?? DeploymentStatus::Unknown->value,
-                    'title' => $release['title'] ?? null,
-                    'next_version' => $release['next_version'] ?? null,
-                    'stages' => $release['stages'] ?? null,
-                    'modules' => $release['modules'] ?? null,
-                    'reported_at' => $now,
-                ]);
-            }
+            $this->deployments->saveReleases(array_map(fn (array $release): array => [
+                'service' => $release['service'],
+                'version' => $release['version'],
+                'tag' => $release['tag'] ?? null,
+                'commit' => $release['commit'] ?? null,
+                'released_at' => $this->date($release['released_at'] ?? null),
+                'image_status' => $release['image_status'] ?? DeploymentStatus::Unknown->value,
+                'image_url' => $release['image_url'] ?? null,
+                'registry_status' => $release['registry_status'] ?? DeploymentStatus::Unknown->value,
+                'title' => $release['title'] ?? null,
+                'next_version' => $release['next_version'] ?? null,
+                // Una etapa vacía es una de la que no se sabe nada, igual que si no viniera.
+                'stages' => array_filter($release['stages'] ?? []) ?: null,
+                'modules' => $release['modules'] ?? null,
+                'reported_at' => $now,
+            ], $releases));
             foreach (collect($releases)->groupBy('service') as $service => $reported) {
                 $this->deployments->deleteReleasesExcept((string) $service, $reported->pluck('version')->all());
             }
@@ -148,7 +149,7 @@ class DeploymentService implements DeploymentServiceInterface
             'reported_at' => $now,
         ]);
 
-        $this->recordEvents($previous?->running_version, $state, $now);
+        $this->recordEvents($previous, $state, $now);
     }
 
     /**
@@ -156,10 +157,12 @@ class DeploymentService implements DeploymentServiceInterface
      * el último evento, no con el estado anterior: así, fallo → en marcha → bien también cuenta como recuperación,
      * y un fallo que dura no se repite en cada informe.
      */
-    private function recordEvents(?string $previousVersion, DeploymentState $state, CarbonImmutable $now): void
+    private function recordEvents(?DeploymentState $previous, DeploymentState $state, CarbonImmutable $now): void
     {
-        $lastWasFailure = $this->deployments
-            ->lastEvent($state->service, $state->environment)?->type === DeploymentEventType::Failed;
+        $last = $this->deployments->lastEvent($state->service, $state->environment);
+        $lastWasFailure = $last?->type === DeploymentEventType::Failed;
+        // Sin estado anterior puede ser nuevo o haber faltado en un informe: entonces manda el historial.
+        $previousVersion = $previous === null ? $last?->to_version : $previous->running_version;
         $versionChanged = $state->running_version !== null && $state->running_version !== $previousVersion;
 
         if ($versionChanged) {
