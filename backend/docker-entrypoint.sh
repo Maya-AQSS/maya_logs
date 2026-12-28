@@ -16,15 +16,17 @@ rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
 # contra la BD pgsql cacheada.
 rm -f bootstrap/cache/config.php
 
-# Composer dependencies (volumen bind monta packages/ en runtime)
-if [ ! -f "vendor/autoload.php" ] || [ "composer.json" -nt "vendor/autoload.php" ]; then
-    echo "[entrypoint] Installing composer dependencies..."
-    # Sync only ceedcv-maya/* path packages in lock (handles stale lock when a new shared package is added)
-    composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts 2>/dev/null || true
-    composer install --optimize-autoloader --no-interaction --no-scripts
-else
-    echo "[entrypoint] Composer deps up to date"
+# Pasos que no impiden arrancar: si fallan, se ve por qué.
+aviso() { echo "[entrypoint] AVISO: $*" >&2; }
+
+# Con los paquetes compartidos en disco (composer.local.json, MAYA_PKG_MODE=local) hay que ponerlos al
+# día en el lock. Si no, manda el composer.lock versionado y no se toca.
+if [ -f composer.local.json ]; then
+    composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
+        || aviso "no se han podido poner al día los paquetes ceedcv-maya; se instala con el composer.lock que hay"
 fi
+# Siempre, para que llegue también un composer.lock nuevo: sin cambios tarda un par de segundos.
+composer install --optimize-autoloader --no-interaction --no-scripts
 
 # Storage y permisos
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
@@ -32,7 +34,7 @@ chmod -R 775 storage
 chown -R www-data:www-data storage 2>/dev/null || true
 
 # Package discovery
-php artisan package:discover --ansi 2>/dev/null || true
+php artisan package:discover --ansi || aviso "package:discover ha fallado; pueden faltar proveedores de servicios"
 
 # NOTE: config:cache eliminado a propósito. Cachear config hace que
 # `php artisan test --coverage` corra con env vars cacheadas (DB_CONNECTION del
