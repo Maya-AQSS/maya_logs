@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Models\NotificationRule;
 use App\Models\NotificationRuleRun;
 use App\Notifications\Rules\ErrorSpikeRule;
+use App\Notifications\Rules\RuleAudience;
 use App\Notifications\Rules\ScheduledNotificationRule;
 use Cron\CronExpression;
 use Illuminate\Console\Attributes\Description;
@@ -60,6 +61,7 @@ class EvaluateNotificationRules extends Command
                     $publisher,
                     is_array($rule->params) ? $rule->params : [],
                     (string) ($rule->severity ?? 'info'),
+                    RuleAudience::fromArray($rule->audience),
                 );
 
                 $this->stampRun((int) $rule->id, $now);

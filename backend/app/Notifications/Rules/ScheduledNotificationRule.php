@@ -15,7 +15,8 @@ interface ScheduledNotificationRule
      * vuelve a evaluar al minuto siguiente.
      *
      * @param  array<string, mixed>  $params
+     * @param  RuleAudience  $audience  Whom it may reach: nobody outside it is notified
      * @return int Number of notifications published
      */
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity): int;
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience): int;
 }

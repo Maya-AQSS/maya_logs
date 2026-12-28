@@ -16,7 +16,7 @@ class ErrorSpikeRule implements ScheduledNotificationRule
     /**
      * @param  array<string, mixed>  $params
      */
-    public function evaluate(NotificationPublisher $publisher, array $params, string $severity): int
+    public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience): int
     {
         $windowSeconds = (int) ($params['window_seconds'] ?? config('logs.error_spike_window_seconds', 60));
         $threshold = (int) ($params['threshold'] ?? config('logs.error_spike_threshold', 10));
@@ -31,19 +31,24 @@ class ErrorSpikeRule implements ScheduledNotificationRule
             return 0;
         }
 
+        // null es el canal común del dashboard; con un grupo, un aviso a cada uno de sus miembros.
+        $recipients = $audience->members() ?? [null];
+
         // i18n resuelto en el dashboard por locale del usuario (claves +
         // params); severidad/url se rellenan desde la definición si se omiten.
-        $publisher->send(
-            type: 'logs.error_spike',
-            recipientId: null,
-            titleKey: 'notifications.logs.error_spike.title',
-            bodyKey: 'notifications.logs.error_spike.body',
-            params: ['count' => $errorCount],
-            severity: $severity,
-            channels: ['app'],
-            scope: 'dashboard',
-        );
+        foreach ($recipients as $recipientId) {
+            $publisher->send(
+                type: 'logs.error_spike',
+                recipientId: $recipientId,
+                titleKey: 'notifications.logs.error_spike.title',
+                bodyKey: 'notifications.logs.error_spike.body',
+                params: ['count' => $errorCount],
+                severity: $severity,
+                channels: ['app'],
+                scope: $recipientId === null ? 'dashboard' : 'user',
+            );
+        }
 
-        return 1;
+        return count($recipients);
     }
 }
