@@ -10,6 +10,7 @@ use App\Enums\Severity;
 use App\Models\ArchivedLog;
 use App\Models\Log;
 use App\Repositories\Contracts\LogRepositoryInterface;
+use App\Services\SeverityRankingService;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,6 @@ class LogRepository implements LogRepositoryInterface
 {
     private const SORT_COLUMN_MAP = [
         'created_at' => 'logs.created_at',
-        'severity' => 'logs.severity',
         'application' => 'applications.name',
     ];
 
@@ -38,6 +38,7 @@ class LogRepository implements LogRepositoryInterface
         return Log::query()
             ->with(['application', 'errorCode'])
             ->latest('created_at')
+            ->latest('id')
             ->paginate($perPage);
     }
 
@@ -59,6 +60,7 @@ class LogRepository implements LogRepositoryInterface
         return Log::query()
             ->with(['application', 'errorCode'])
             ->latest('created_at')
+            ->latest('id')
             ->limit($limit)
             ->get();
     }
@@ -152,12 +154,23 @@ class LogRepository implements LogRepositoryInterface
             ->when($filter->from, fn ($q) => $q->where('logs.created_at', '>=', Date::parse($filter->from)->utc()->toDateTimeString()))
             ->when($filter->to, fn ($q) => $q->where('logs.created_at', '<=', Date::parse($filter->to)->utc()->toDateTimeString()))
             ->when($filter->from && ! $filter->to, fn ($q) => $q->where('logs.created_at', '<=', now()->utc()->toDateTimeString()))
-            ->when(
-                $sortColumn !== null,
-                fn ($q) => $q->orderBy($sortColumn, $sortDir),
-                fn ($q) => $q->orderBy('logs.created_at', 'desc')
-            )
+            ->when($filter->sortBy === 'severity', fn ($q) => $this->orderBySeverityRank($q, $sortDir))
+            ->when($sortColumn !== null, fn ($q) => $q->orderBy($sortColumn, $sortDir))
+            // Desempate: sin él, un log puede salir en dos páginas y otro en ninguna.
+            ->when($sortColumn !== 'logs.created_at', fn ($q) => $q->orderBy('logs.created_at', 'desc'))
+            ->orderBy('logs.id', $sortColumn === 'logs.created_at' ? $sortDir : 'desc')
             ->paginate($filter->perPage, ['*'], 'page', $filter->page);
+    }
+
+    /**
+     * Ordena por gravedad, de mayor a menor con `asc`, igual que el listado de archivados.
+     */
+    private function orderBySeverityRank(Builder $query, string $direction): void
+    {
+        $hierarchy = app(SeverityRankingService::class)->severityHierarchy();
+        $cases = implode(' ', array_map(static fn (int $rank): string => "WHEN ? THEN {$rank}", array_keys($hierarchy)));
+
+        $query->orderByRaw("CASE logs.severity {$cases} END {$direction}", $hierarchy);
     }
 
     /**
@@ -293,13 +306,13 @@ class LogRepository implements LogRepositoryInterface
     }
 
     /**
-     * Marca el log como resuelto.
+     * Marca el log como resuelto. Devuelve false si ya lo estaba.
      *
      * Se usa el query builder: el modelo {@see Log} cancela actualizaciones vía Eloquent en {@see Log::booted()}.
      */
-    public function resolved(int $logId): void
+    public function resolved(int $logId): bool
     {
-        DB::table('logs')->where('id', $logId)->update(['resolved' => true]);
+        return DB::table('logs')->where('id', $logId)->where('resolved', false)->update(['resolved' => true]) > 0;
     }
 
     /**

@@ -162,7 +162,7 @@ class LogService implements LogServiceInterface
      * Marca el log como resuelto.
      *
      * Si el log no existe o falla la persistencia se publica incidencia a maya.logs
-     * (LAR-LOG-018) y se relanza. Si la operación tiene efecto, publica a maya.audit
+     * (LAR-LOG-018) y se relanza. Solo si el log cambia de estado publica a maya.audit
      * vía AuditPublisher con el actor JWT — RetryAmqpPublishJob recupera fallos
      * (LAR-LOG-020 documenta la incidencia AMQP).
      */
@@ -170,7 +170,10 @@ class LogService implements LogServiceInterface
     {
         try {
             $this->logRepository->findOrFail($logId);
-            $this->logRepository->resolved($logId);
+
+            if (! $this->logRepository->resolved($logId)) {
+                return;
+            }
 
             $this->afterCommit(function () use ($logId, $actorUserId): void {
                 $this->auditPublisher->publish(

@@ -63,9 +63,9 @@ interface LogRepositoryInterface
     public function findOrFailWithArchivedLogId(int $id): array;
 
     /**
-     * Marca el log como resuelto (resolved = true).
+     * Marca el log como resuelto (resolved = true). Devuelve false si ya lo estaba.
      */
-    public function resolved(int $logId): void;
+    public function resolved(int $logId): bool;
 
     /**
      * Devuelve los DTOs más recientes para streaming en tiempo real.

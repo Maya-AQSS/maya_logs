@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Models\ArchivedLog;
 use App\Models\User;
+use App\Repositories\Contracts\LogRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 
@@ -331,4 +333,60 @@ it('el filtro «hasta» incluye el día elegido', function () {
 
     $this->getJson('/api/v1/logs?date_from=2026-12-20&date_to=2026-12-20')->assertOk()->assertJsonCount(1, 'data');
     $this->getJson('/api/v1/logs?date_to=2026-12-19')->assertOk()->assertJsonCount(0, 'data');
+});
+
+// ─── resolver ───────────────────────────────────────────────────────────────
+
+it('audita quién resuelve un log, y solo la primera vez', function () {
+    $audits = recordAudits();
+    $id = makeLog();
+
+    $this->patchJson("/api/v1/logs/{$id}/resolve")->assertOk();
+    $this->patchJson("/api/v1/logs/{$id}/resolve")->assertOk();
+
+    expect((array) $audits)->toBe([[
+        'entity' => 'log', 'action' => 'log_resolved', 'user' => $this->userId,
+        'previous' => ['resolved' => false], 'new' => ['resolved' => true],
+    ]]);
+});
+
+// ─── orden y paginación ─────────────────────────────────────────────────────
+
+it('ordena por gravedad, no por orden alfabético', function () {
+    foreach (['low', 'critical', 'other', 'medium', 'high'] as $severity) {
+        makeLog(['severity' => $severity]);
+    }
+
+    $orden = fn (string $dir): array => array_column($this->getJson("/api/v1/logs?sort_by=severity&sort_dir={$dir}")->json('data'), 'severity');
+
+    expect($orden('asc'))->toBe(['critical', 'high', 'medium', 'low', 'other'])
+        ->and($orden('desc'))->toBe(['other', 'low', 'medium', 'high', 'critical']);
+});
+
+it('no repite ni se salta logs entre páginas aunque empaten', function (string $sortBy) {
+    $app = makeApplication();
+    $now = now();
+    $ids = array_map(fn () => makeLog(['application_id' => $app, 'created_at' => $now]), range(1, 30));
+
+    $vistos = [];
+    foreach (range(1, 6) as $page) {
+        $data = $this->getJson("/api/v1/logs?sort_by={$sortBy}&per_page=5&page={$page}")->assertOk()->json('data');
+        array_push($vistos, ...array_column($data, 'id'));
+    }
+
+    expect($vistos)->toBe(array_reverse($ids));
+})->with(['created_at', 'severity', 'application']);
+
+it('el listado por defecto tiene un índice por fecha', function () {
+    $columnas = array_column(Schema::getIndexes('logs'), 'columns');
+
+    expect($columnas)->toContain(['created_at', 'id']);
+});
+
+// ─── stream ─────────────────────────────────────────────────────────────────
+
+it('el stream responde 500 si no puede leer los logs', function () {
+    $this->mock(LogRepositoryInterface::class)->shouldReceive('streamPayloadDtos')->andThrow(new RuntimeException('bd caída'));
+
+    $this->get('/api/v1/logs/stream')->assertStatus(500);
 });

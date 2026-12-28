@@ -21,7 +21,8 @@ it('calls findOrFail then repository resolved', function () {
         ->willReturn($log);
     $repository->expects($this->once())
         ->method('resolved')
-        ->with(42);
+        ->with(42)
+        ->willReturn(true);
 
     $auditPublisher = $this->createMock(AuditPublisher::class);
     // El audit se publica con el actor JWT; en este unit test no estamos

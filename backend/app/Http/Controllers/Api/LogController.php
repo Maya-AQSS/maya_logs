@@ -119,9 +119,10 @@ class LogController extends Controller
 
     public function stream(): StreamedResponse
     {
-        return response()->stream(function (): void {
-            $payload = $this->logService->streamPayload(10);
+        // Antes de abrir el stream: si la consulta falla, el cliente tiene que recibir un 500.
+        $payload = $this->logService->streamPayload(10);
 
+        return response()->stream(function () use ($payload): void {
             echo "event: logs\n";
             echo 'data: '.json_encode(
                 $payload,
