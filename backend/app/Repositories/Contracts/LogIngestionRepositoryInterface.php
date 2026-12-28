@@ -8,21 +8,16 @@ interface LogIngestionRepositoryInterface
 {
     /**
      * Application slug => id map (small, stable set; loaded at worker startup and reloaded
-     * by LogIngestionService when an unknown slug arrives, at most once per minute).
+     * by LogIngestionService when an unknown slug arrives).
      *
      * @return array<string, int>
      */
     public function applicationSlugToIdMap(): array;
 
     /**
-     * Atomic INSERT ON CONFLICT DO NOTHING for an error code.
+     * Id of the error code (code, application_id), creating it if missing. Safe under concurrent workers.
      */
-    public function insertErrorCodeIfMissing(string $code, int $applicationId, ?string $file, ?int $line): void;
-
-    /**
-     * Lookup an error code id by (code, application_id). Returns null if missing.
-     */
-    public function findErrorCodeId(string $code, int $applicationId): ?int;
+    public function errorCodeId(string $code, int $applicationId, ?string $file, ?int $line): int;
 
     /**
      * Bulk insert log rows in a single statement.

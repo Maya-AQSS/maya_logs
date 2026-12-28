@@ -11,36 +11,24 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Maya\Messaging\Exceptions\UnrecoverableIngestionException;
 
+/**
+ * Guarda los logs que llegan por RabbitMQ.
+ *
+ * Un log válido no se pierde nunca y uno mal formado no detiene a los demás: cada log se guarda
+ * antes de confirmar su mensaje, y {@see LogPayload} ajusta lo que la base de datos rechazaría.
+ */
 class LogIngestionService
 {
-    protected array $slugToId = [];
+    private const FOREIGN_KEY_VIOLATION = '23503';
 
-    private array $errorCodeIdCache = [];
+    private const MAX_FUTURE_SECONDS = 86_400;
 
-    private array $logBuffer = [];
-
-    private const MAX_ERROR_CODE_CACHE = 10_000;
-
-    // Option 1 (requested): persist each consumed message immediately.
-    private const DEFAULT_BATCH_SIZE = 1;
-
-    /**
-     * C6: a slug that is not in the map reloads it (an application registered in maya_auth
-     * after the worker started, e.g. `odoo`), at most once per this many seconds.
-     */
-    private const APPLICATION_MAP_RELOAD_SECONDS = 60;
-
-    /** Unix time of the last (re)load of the application map; null = never loaded. */
-    private ?int $applicationMapLoadedAt = null;
+    /** @var array<string, int> */
+    private array $slugToId = [];
 
     public function __construct(
         private readonly LogIngestionRepositoryInterface $repository,
-        private readonly int $batchSize = self::DEFAULT_BATCH_SIZE,
-    ) {
-        if ($batchSize < 1) {
-            throw new \InvalidArgumentException("batchSize must be >= 1, got {$batchSize}");
-        }
-    }
+    ) {}
 
     public function loadApplicationMap(): void
     {
@@ -50,86 +38,79 @@ class LogIngestionService
     public function setApplicationMap(array $map): void
     {
         $this->slugToId = $map;
-        $this->applicationMapLoadedAt = Carbon::now()->getTimestamp();
     }
 
     /**
-     * Ingests a single AMQP log payload into the buffer (and flushes if the batch is full).
+     * Ingests a single AMQP log payload.
      *
      * Contract for callers (ConsumeLogs):
-     *   - Returns normally  → message has been accepted; caller should ACK.
-     *   - Throws {@see UnrecoverableIngestionException} → payload is invalid / app unknown;
-     *     caller should drop (ACK) to avoid blocking the queue.
-     *   - Throws {@see LogNotStoredException} (a QueryException without the log contents) →
-     *     infrastructure failure; caller should NACK so the broker retries.
-     *   - Throws any other {@see \Throwable} → unexpected failure; caller decides, but
-     *     dropping is safest to avoid queue blockage.
+     *   - Returns normally  → the log is stored; caller should ACK.
+     *   - Throws {@see UnrecoverableIngestionException} → app empty or unknown; caller should
+     *     drop (ACK) the message.
+     *   - Throws {@see LogNotStoredException} → any other failure; the message must stay in
+     *     RabbitMQ (retry or DLQ). It never carries the log contents.
      */
     public function ingest(array $payload): void
     {
-        $log = LogPayload::fromArray($payload);
-
-        $applicationId = $this->resolveApplicationId($log->app);
-
         try {
-            $errorCodeId = $this->resolveErrorCodeId(
-                code: $log->errorCode,
-                applicationId: $applicationId,
-                file: $log->file,
-                line: $log->line,
-            );
+            $this->store(LogPayload::fromArray($payload));
+        } catch (UnrecoverableIngestionException|LogNotStoredException $e) {
+            throw $e;
         } catch (QueryException $e) {
             throw LogNotStoredException::fromQuery($e);
+        } catch (\Throwable $e) {
+            throw LogNotStoredException::fromUnexpected($e);
+        }
+    }
+
+    private function store(LogPayload $log): void
+    {
+        $applicationId = $this->resolveApplicationId($log->app);
+
+        if ($log->adjusted !== []) {
+            Log::warning('ConsumeLogs: log with malformed fields, storing it adjusted', [
+                'app' => $log->app,
+                'fields' => $log->adjusted,
+            ]);
         }
 
-        $this->logBuffer[] = [
-            'error_code_id' => $errorCodeId,
+        $row = [
             'application_id' => $applicationId,
             'severity' => $log->severity,
             'message' => $log->message,
             'file' => $log->file,
             'line' => $log->line,
-            'metadata' => is_array($log->metadata)
-                ? (json_encode($log->metadata, JSON_UNESCAPED_UNICODE) ?: null)
-                : $log->metadata,
+            'metadata' => $this->encodeMetadata($log),
             'resolved' => false,
             'created_at' => $log->occurredAt !== null
                 ? $this->parseTimestamp($log->occurredAt)
                 : now(),
         ];
 
-        if (count($this->logBuffer) >= $this->batchSize) {
-            $this->flush();
-        }
-    }
-
-    /**
-     * Write all buffered log rows in a single INSERT statement.
-     * Call after the AMQP consume loop ends to drain any partial batch.
-     */
-    public function flush(): void
-    {
-        if (empty($this->logBuffer)) {
-            return;
-        }
-
-        try {
-            $this->repository->insertLogs($this->logBuffer);
-        } catch (QueryException $e) {
-            throw LogNotStoredException::fromQuery($e);
-        } finally {
-            $this->logBuffer = [];
-        }
+        // El id del código de error se busca en cada log: desde la API se puede renombrar, mover de
+        // aplicación o borrar. Si lo borran justo antes del INSERT, se vuelve a crear una vez.
+        retry(
+            2,
+            fn () => $this->repository->insertLogs([[
+                'error_code_id' => $log->errorCode !== null
+                    ? $this->repository->errorCodeId($log->errorCode, $applicationId, $log->file, $log->line)
+                    : null,
+                ...$row,
+            ]]),
+            when: fn (\Throwable $e): bool => $e instanceof QueryException
+                && (string) $e->getCode() === self::FOREIGN_KEY_VIOLATION,
+        );
     }
 
     /**
      * Resolves the application slug to its database ID.
      *
-     * An unknown slug reloads the map first (at most once per APPLICATION_MAP_RELOAD_SECONDS),
-     * so applications registered after the worker started are accepted without a restart.
+     * An unknown slug reloads the map before giving up, so the logs of an application registered
+     * after the worker started are accepted from the first one.
      *
      * @throws UnrecoverableIngestionException if the slug is empty or not registered.
-     * @throws QueryException if reloading the map fails (infrastructure: the caller retries).
+     * @throws LogNotStoredException if there are no applications at all.
+     * @throws QueryException if reloading the map fails.
      */
     private function resolveApplicationId(string $slug): int
     {
@@ -137,12 +118,13 @@ class LogIngestionService
             throw new UnrecoverableIngestionException('ConsumeLogs: dropping payload — empty app slug');
         }
 
-        if (! array_key_exists($slug, $this->slugToId) && $this->applicationMapIsStale()) {
+        if (! array_key_exists($slug, $this->slugToId)) {
             $this->loadApplicationMap();
-            Log::info('ConsumeLogs: application map reloaded for an unknown slug', [
-                'slug' => $slug,
-                'applications' => count($this->slugToId),
-            ]);
+        }
+
+        // Sin ninguna aplicación, lo que falla es la vista de maya_auth, no este log.
+        if ($this->slugToId === []) {
+            throw LogNotStoredException::because('ConsumeLogs: maya_auth returned no applications');
         }
 
         if (! array_key_exists($slug, $this->slugToId)) {
@@ -162,51 +144,31 @@ class LogIngestionService
         return $id;
     }
 
-    private function applicationMapIsStale(): bool
+    private function encodeMetadata(LogPayload $log): ?string
     {
-        return $this->applicationMapLoadedAt === null
-            || Carbon::now()->getTimestamp() - $this->applicationMapLoadedAt >= self::APPLICATION_MAP_RELOAD_SECONDS;
-    }
-
-    private function resolveErrorCodeId(?string $code, int $applicationId, ?string $file, ?int $line): ?int
-    {
-        if ($code === null) {
+        if ($log->metadata === null) {
             return null;
         }
 
-        // Null byte separator avoids collisions between codes containing ':' and numeric appIds.
-        $cacheKey = $code."\0".$applicationId;
-        if (isset($this->errorCodeIdCache[$cacheKey])) {
-            return $this->errorCodeIdCache[$cacheKey];
+        $json = json_encode($log->metadata, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            Log::warning('ConsumeLogs: metadata could not be fully encoded', [
+                'app' => $log->app,
+                'error' => json_last_error_msg(),
+            ]);
         }
 
-        $this->repository->insertErrorCodeIfMissing($code, $applicationId, $file, $line);
-
-        $id = $this->repository->findErrorCodeId($code, $applicationId);
-
-        if ($id === null) {
-            Log::error('ConsumeLogs: could not resolve id for error code', ['code' => $code, 'applicationId' => $applicationId]);
-
-            return null;
-        }
-
-        // Full reset when threshold reached: O(1), no hot-entry bias from partial eviction.
-        if (count($this->errorCodeIdCache) >= self::MAX_ERROR_CODE_CACHE) {
-            $this->errorCodeIdCache = [];
-        }
-
-        $this->errorCodeIdCache[$cacheKey] = $id;
-
-        return $id;
+        return $json === false ? null : $json;
     }
 
     private function parseTimestamp(string $value): Carbon
     {
-        // strtotime() guards against Carbon::parse()'s permissiveness with relative strings
-        // ("next year", "tomorrow"). Reusing the result avoids parsing the string twice.
-        $unix = strtotime($value);
-        if ($unix === false) {
-            Log::warning('ConsumeLogs: malformed occurred_at, falling back to now()', ['value' => $value]);
+        // strtotime() acepta también fechas relativas («next year»): se exige que empiece por el día.
+        $unix = preg_match('/^\d{4}-\d{2}-\d{2}/', $value) === 1 ? strtotime($value) : false;
+
+        if ($unix === false || $unix <= 0 || $unix > now()->getTimestamp() + self::MAX_FUTURE_SECONDS) {
+            Log::warning('ConsumeLogs: malformed occurred_at, falling back to now()', ['value' => mb_substr($value, 0, 64)]);
 
             return now();
         }
