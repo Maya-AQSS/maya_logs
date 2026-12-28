@@ -151,3 +151,17 @@ it('returns 403 when user lacks archived-logs.delete', function () {
         'error' => ['code' => 'archived_logs_permission_denied', 'message' => __('api.error_codes.forbidden')],
     ]);
 });
+
+// ─── auditoría ────────────────────────────────────────────────────────────────
+
+it('audita la edición y el borrado a nombre de quien los hace, no de quien archivó', function () {
+    grantLogsPermission('archived-logs.update');
+    grantLogsPermission('archived-logs.delete');
+    $audits = recordAudits();
+    $id = makeArchivedLog($this->appId, 'quien-archivo');
+
+    $this->patchJson("/api/v1/archived-logs/{$id}", ['description' => 'editado'])->assertOk();
+    $this->deleteJson("/api/v1/archived-logs/{$id}")->assertNoContent();
+
+    expect(array_column((array) $audits, 'user', 'action'))->toBe(['update.fields' => $this->userId, 'delete' => $this->userId]);
+});

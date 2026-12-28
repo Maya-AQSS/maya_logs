@@ -86,11 +86,10 @@ class ArchivedLogService implements ArchivedLogServiceInterface
     /**
      * Actualiza los campos de un log archivado y devuelve el DTO resultante.
      *
-     * El actor en auditoría es `archived_by_id` (subject JWT), coherente con {@see ArchivedLogPolicy}.
      * Si los valores ya coinciden con lo enviado (no-op / doble envío), no se persiste ni se emite
      * {@see ArchivedLogFieldsWereUpdated} (evita duplicar filas en maya.audit).
      */
-    public function updateArchivedFields(int $id, array $fields): ArchivedLogDto
+    public function updateArchivedFields(int $id, array $fields, string $actorUserId): ArchivedLogDto
     {
         try {
             $archivedLog = $this->loadModelOrFail($id);
@@ -113,7 +112,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
 
             ArchivedLogFieldsWereUpdated::dispatch(
                 $archivedLog->id,
-                (string) $archivedLog->archived_by_id,
+                $actorUserId,
                 $previousValue,
                 $sanitized,
             );
@@ -137,18 +136,17 @@ class ArchivedLogService implements ArchivedLogServiceInterface
      * Solo se emite {@see ArchivedLogWasDeleted} si el soft delete se aplicó (evita duplicar audit
      * si {@see ArchivedLogRepositoryInterface::delete} no modifica filas).
      */
-    public function delete(int $id): void
+    public function delete(int $id, string $actorUserId): void
     {
         try {
             $archivedLog = $this->loadModelOrFail($id);
             $archivedLogId = $archivedLog->id;
-            $archivedByUserId = (string) $archivedLog->archived_by_id;
 
             if (! $this->archivedLogRepository->delete($archivedLog)) {
                 return;
             }
 
-            ArchivedLogWasDeleted::dispatch($archivedLogId, $archivedByUserId);
+            ArchivedLogWasDeleted::dispatch($archivedLogId, $actorUserId);
         } catch (Throwable $e) {
             $this->resilientLogPublisher->publishFromThrowable(
                 $e,

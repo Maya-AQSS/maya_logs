@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\DB;
+use Maya\Messaging\Publishers\AuditPublisher;
 use Maya\Messaging\Support\AmqpConnectionFactory;
 use Maya\Messaging\Support\AmqpConsumer;
 use PhpAmqpLib\Channel\AMQPChannel;
@@ -39,6 +40,24 @@ function grantLogsControllerPermissions(): void
     ] as $slug) {
         grantLogsPermission($slug);
     }
+}
+
+/**
+ * Sustituye la publicación en maya.audit y devuelve lo que se va publicando.
+ *
+ * @return ArrayObject<int, array{entity: string, action: string, user: string, previous: ?array, new: ?array}>
+ */
+function recordAudits(): ArrayObject
+{
+    $audits = new ArrayObject;
+    test()->mock(AuditPublisher::class)->shouldReceive('publish')->andReturnUsing(
+        // Mockery convierte los argumentos con nombre en posiciones.
+        function ($app, $entity, $id, $action, $user, $block = null, $previous = null, $new = null) use ($audits): void {
+            $audits->append(compact('entity', 'action', 'user', 'previous', 'new'));
+        },
+    );
+
+    return $audits;
 }
 
 /**

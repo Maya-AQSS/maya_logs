@@ -82,7 +82,7 @@ it('does not emit event when update values match current values', function () {
     $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
-    $sut->updateArchivedFields(10, ['description' => 'igual']);
+    $sut->updateArchivedFields(10, ['description' => 'igual'], 'quien-edita');
 
     Event::assertNotDispatched(ArchivedLogFieldsWereUpdated::class);
 });
@@ -103,11 +103,11 @@ it('emits ArchivedLogFieldsWereUpdated when there is a change', function () {
     $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
-    $sut->updateArchivedFields(11, ['description' => 'nuevo']);
+    $sut->updateArchivedFields(11, ['description' => 'nuevo'], 'quien-edita');
 
     Event::assertDispatched(ArchivedLogFieldsWereUpdated::class, function (ArchivedLogFieldsWereUpdated $e): bool {
         return $e->archivedLogId === 11
-            && $e->archivedByUserId === 'sub-1'
+            && $e->actorUserId === 'quien-edita'
             && ($e->previousValue['description'] ?? null) === 'viejo'
             && ($e->newValue['description'] ?? null) === 'nuevo';
     });
@@ -128,7 +128,7 @@ it('does not emit ArchivedLogWasDeleted when repository returns false', function
     $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
-    $sut->delete(3);
+    $sut->delete(3, 'quien-borra');
 
     Event::assertNotDispatched(ArchivedLogWasDeleted::class);
 });
@@ -148,9 +148,9 @@ it('emits ArchivedLogWasDeleted when repository returns true', function () {
     $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
-    $sut->delete(4);
+    $sut->delete(4, 'quien-borra');
 
     Event::assertDispatched(ArchivedLogWasDeleted::class, function (ArchivedLogWasDeleted $e): bool {
-        return $e->archivedLogId === 4 && $e->archivedByUserId === 'u2';
+        return $e->archivedLogId === 4 && $e->actorUserId === 'quien-borra';
     });
 });
