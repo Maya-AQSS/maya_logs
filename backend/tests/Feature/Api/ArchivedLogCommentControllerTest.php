@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 use Maya\Auth\Middleware\RequirePermissionMiddleware;
+use Maya\Messaging\Publishers\NotificationPublisher;
 
 uses(RefreshDatabase::class);
 
@@ -151,6 +152,21 @@ it('creates a comment on an archived log', function () {
         'commentable_id'   => $this->archivedLogId,
         'content'          => 'This is a new comment',
     ]);
+});
+
+it('el aviso a quien archivó el log no copia el mensaje entero', function () {
+    DB::table('archived_logs')->where('id', $this->archivedLogId)
+        ->update(['archived_by_id' => (string) Str::uuid(), 'message' => str_repeat('ñ', 120_000)]);
+    $body = null;
+    $this->mock(NotificationPublisher::class)->shouldReceive('send')->once()->andReturnUsing(
+        function (string $type, ?string $recipientId = null, string $title = '', string $text = '') use (&$body): void {
+            $body = $text;
+        },
+    );
+
+    $this->postJson("/api/v1/archived-logs/{$this->archivedLogId}/comments", ['content' => 'un comentario'])->assertCreated();
+
+    expect($body)->toBe('Se ha añadido un comentario en el log "'.str_repeat('ñ', 100).'..."');
 });
 
 it('returns 422 when comment content is missing', function () {

@@ -13,6 +13,7 @@ use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\CommentContentSanitizerInterface;
 use App\Services\Contracts\CommentServiceInterface;
 use Illuminate\Support\LazyCollection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -116,7 +117,8 @@ final class CommentService implements CommentServiceInterface
                 type: 'log.comment_added',
                 recipientId: $ownerId,
                 title: 'Nuevo comentario en tu log',
-                body: sprintf('Se ha añadido un comentario en el log "%s"', $data['message']),
+                // Para reconocerlo: el mensaje entero puede llevar datos que no hacen falta en otra app.
+                body: sprintf('Se ha añadido un comentario en el log "%s"', Str::limit($data['message'], 100)),
                 channels: ['app'],
                 metadata: ['log_id' => $data['id']],
                 titleKey: 'notifications.log.comment_added.title',
