@@ -36,6 +36,7 @@ class SeedRuleData extends Command
                 'message' => 'QA error-spike seed #'.$i,
                 'resolved' => false,
                 'created_at' => $now,
+                'received_at' => $now,
             ]);
         }
 

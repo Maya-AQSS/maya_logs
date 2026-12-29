@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Repositories\Contracts\LogRepositoryInterface;
+use App\Services\LogIngestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,7 @@ function makeRule(array $overrides = []): void
 function makeSpikeLog(array $overrides = []): void
 {
     DB::table('logs')->insert(array_merge([
-        'application_id' => 1, 'severity' => 'high', 'message' => 'm', 'resolved' => false, 'created_at' => now(),
+        'application_id' => 1, 'severity' => 'high', 'message' => 'm', 'resolved' => false, 'created_at' => now(), 'received_at' => now(),
     ], $overrides));
 }
 
@@ -61,8 +62,29 @@ it('no publica por debajo del umbral, fuera de la ventana ni reglas de otra apli
     $this->artisan('notifications:evaluate-rules')->expectsOutputToContain('Published 0')->assertSuccessful();
 })->with([
     'gravedad baja' => [[], ['severity' => 'low']],
-    'fuera de la ventana' => [[], ['created_at' => '2026-12-20 14:58:00']],
+    'fuera de la ventana' => [[], ['received_at' => '2026-12-20 14:58:00']],
+    'guardado antes de anotar la hora de llegada' => [[], ['received_at' => null]],
     'otra aplicación' => [['source_app' => 'otra'], []],
+]);
+
+it('un pico de errores cuenta cuando llega, no a la hora que trae', function (string $occurredAt) {
+    DB::table('applications')->insert(['id' => 7, 'name' => 'App', 'slug' => 'app', 'is_active' => true, 'created_at' => now()]);
+    makeRule(['schedule_cron' => '* * * * *']);
+    $this->mock(NotificationPublisher::class)->shouldReceive('send')->once();
+
+    foreach (range(1, 2) as $i) {
+        app(LogIngestionService::class)->ingest(['app' => 'app', 'severity' => 'critical', 'message' => 'x', 'occurred_at' => $occurredAt]);
+    }
+
+    // Avisa una vez, y no en cada pasada mientras la fecha del log siga siendo reciente o futura.
+    foreach (range(1, 20) as $i) {
+        $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+        $this->travel(61)->seconds();
+    }
+})->with([
+    'con dos minutos de retraso' => ['2026-12-20T14:58:00Z'],
+    'con un reloj algo adelantado' => ['2026-12-20T15:04:00Z'],
+    'con fecha de mañana' => ['2026-12-21T14:00:00Z'],
 ]);
 
 it('una regla que falla se registra y no queda como ejecutada', function (Closure $averia) {

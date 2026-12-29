@@ -385,7 +385,7 @@ class LogRepository implements LogRepositoryInterface
     }
 
     /**
-     * Cuenta los logs con alguna de las severidades dadas creados desde $since (inclusive).
+     * {@inheritDoc}
      *
      * @param  list<string>  $severities
      */
@@ -397,7 +397,7 @@ class LogRepository implements LogRepositoryInterface
 
         return Log::query()
             ->whereIn('severity', $severities)
-            ->where('created_at', '>=', $since)
+            ->where('received_at', '>=', $since)
             ->count();
     }
 }

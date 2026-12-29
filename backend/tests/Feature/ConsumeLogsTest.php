@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Repositories\Contracts\LogIngestionRepositoryInterface;
+use App\Repositories\Contracts\LogRepositoryInterface;
 use App\Services\LogIngestionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -266,7 +267,28 @@ it('occurred_at solo admite una fecha concreta y que haya pasado', function (str
         ->ingest(['app' => 'my-app', 'severity' => 'low', 'message' => 'x', 'occurred_at' => $valor]);
 
     expect(Carbon::parse(DB::table('logs')->value('created_at'))->equalTo(now()))->toBeTrue();
-})->with(['next year', '2099-01-01T00:00:00Z', '0000-00-00']);
+})->with(['next year', '2099-01-01T00:00:00Z', '0000-00-00', '2026-12-20T15:05:01Z']);
+
+it('conserva la fecha de un reloj algo adelantado y anota la de llegada', function () {
+    $this->travelTo('2026-12-20 15:00:00');
+
+    makeIngestionService(['my-app' => 1])
+        ->ingest(['app' => 'my-app', 'severity' => 'low', 'message' => 'x', 'occurred_at' => '2026-12-20T15:05:00Z']);
+
+    $log = DB::table('logs')->first();
+    expect(Carbon::parse($log->created_at)->toDateTimeString())->toBe('2026-12-20 15:05:00')
+        ->and(Carbon::parse($log->received_at)->toDateTimeString())->toBe('2026-12-20 15:00:00');
+});
+
+it('un log con fecha futura no tapa a los nuevos', function () {
+    $this->travelTo('2026-12-20 15:00:00');
+    $service = makeIngestionService(['my-app' => 1]);
+    $service->ingest(['app' => 'my-app', 'message' => 'del futuro', 'occurred_at' => '2026-12-21T14:00:00Z']);
+    $this->travel(1)->minutes();
+    $service->ingest(['app' => 'my-app', 'message' => 'nuevo', 'occurred_at' => now()->toIso8601String()]);
+
+    expect(app(LogRepositoryInterface::class)->latestForStream(1)->sole()->message)->toBe('nuevo');
+});
 
 it('guarda los logs de una aplicación recién dada de alta', function () {
     registerApp();

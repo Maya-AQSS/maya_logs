@@ -21,7 +21,8 @@ class LogIngestionService
 {
     private const FOREIGN_KEY_VIOLATION = '23503';
 
-    private const MAX_FUTURE_SECONDS = 86_400;
+    /** Lo que se perdona a un reloj adelantado. Un log fechado más tarde taparía a los nuevos hasta su hora. */
+    private const MAX_FUTURE_SECONDS = 300;
 
     /** @var array<string, int> */
     private array $slugToId = [];
@@ -85,6 +86,7 @@ class LogIngestionService
             'created_at' => $log->occurredAt !== null
                 ? $this->parseTimestamp($log->occurredAt)
                 : now(),
+            'received_at' => now(),
         ];
 
         // El id del código de error se busca en cada log: desde la API se puede renombrar, mover de

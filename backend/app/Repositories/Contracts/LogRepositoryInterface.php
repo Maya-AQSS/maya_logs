@@ -80,7 +80,8 @@ interface LogRepositoryInterface
     public function isInTransaction(): bool;
 
     /**
-     * Cuenta los logs con alguna de las severidades dadas creados desde $since (inclusive).
+     * Cuenta los logs con alguna de las severidades dadas llegados desde $since (inclusive). Por la hora
+     * de llegada y no por la que traen: si la cola se retrasa, los errores siguen siendo una novedad.
      *
      * @param  list<string>  $severities
      */
