@@ -49,6 +49,11 @@ class AuthenticateDeploymentAgent
         }
 
         if ($environment === null) {
+            // Alguien prueba claves o a un agente le han cambiado la suya. Una vez por minuto y dirección.
+            if (Cache::add('deployments:invalid_token:'.$request->ip(), true, now()->addMinute())) {
+                Log::warning('deployments.invalid_token', ['ip' => $request->ip(), 'path' => $request->path()]);
+            }
+
             return response()->json(['message' => __('api.deployments.invalid_token')], 401);
         }
 

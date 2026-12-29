@@ -184,10 +184,34 @@ it('stores a long list of versions with a handful of queries, and the last one w
         ->and(DeploymentRelease::where('version', '1.0.199')->value('title'))->toBe('uno');
 });
 
+it('writes down who calls with an unknown token, once a minute and without the token', function () {
+    $this->freezeTime();
+    $warnings = [];
+    Log::listen(function ($log) use (&$warnings): void {
+        $warnings[] = [$log->level, $log->message, $log->context];
+    });
+    $try = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])->withToken(str_repeat('x', 40))
+        ->postJson('/api/v1/deployments/report', [])->assertUnauthorized();
+    $warning = fn (string $ip): array => ['warning', 'deployments.invalid_token', ['ip' => $ip, 'path' => 'api/v1/deployments/report']];
+
+    $try('10.0.0.1');
+    $try('10.0.0.1');
+    $try('10.0.0.2');
+    expect($warnings)->toBe([$warning('10.0.0.1'), $warning('10.0.0.2')]);
+
+    $this->travel(61)->seconds();
+    $try('10.0.0.1');
+    expect($warnings)->toHaveCount(3);
+
+    reportDeployment()->assertNoContent();
+    expect($warnings)->toHaveCount(3);
+});
+
 it('says when an agent token is ignored for being too short', function () {
     config(['deployments.tokens' => ['dev' => str_repeat('d', 40), 'prod' => 'corta']]);
     Log::shouldReceive('warning')->once()
         ->withArgs(fn (string $message, array $context) => $message === 'deployments.token_too_short' && $context['environments'] === ['prod']);
+    Log::shouldReceive('warning')->with('deployments.invalid_token', Mockery::any());
 
     $this->withToken('corta')->postJson('/api/v1/deployments/report', [])->assertUnauthorized();
     $this->withToken('corta')->postJson('/api/v1/deployments/report', [])->assertUnauthorized();
