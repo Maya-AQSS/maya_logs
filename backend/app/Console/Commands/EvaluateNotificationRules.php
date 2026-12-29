@@ -60,7 +60,7 @@ class EvaluateNotificationRules extends Command
                 $evaluator = app(self::EVALUATORS[$rule->evaluator_key]);
                 $total += $evaluator->evaluate(
                     $publisher,
-                    is_array($rule->params) ? $rule->params : [],
+                    $this->params($rule),
                     (string) ($rule->severity ?? 'info'),
                     RuleAudience::fromArray($rule->audience),
                 );
@@ -86,8 +86,14 @@ class EvaluateNotificationRules extends Command
         return match (true) {
             ! isset(self::EVALUATORS[$rule->evaluator_key]) => 'unknown evaluator_key',
             ! CronExpression::isValidExpression((string) $rule->schedule_cron) => 'invalid schedule_cron',
-            default => null,
+            default => self::EVALUATORS[$rule->evaluator_key]::invalidParams($this->params($rule)),
         };
+    }
+
+    /** @return array<string, mixed> */
+    private function params(NotificationRule $rule): array
+    {
+        return is_array($rule->params) ? $rule->params : [];
     }
 
     /** Una vez por hora: la orden se ejecuta cada minuto. */
@@ -99,6 +105,7 @@ class EvaluateNotificationRules extends Command
                 'problem' => $problem,
                 'evaluator_key' => $rule->evaluator_key,
                 'schedule_cron' => $rule->schedule_cron,
+                'params' => $rule->params,
             ]);
         }
     }

@@ -88,7 +88,8 @@ it('un pico de errores cuenta cuando llega, no a la hora que trae', function (st
 ]);
 
 it('una regla que falla se registra y no queda como ejecutada', function (Closure $averia) {
-    makeRule(['params' => json_encode(['threshold' => 0])]);
+    makeRule(['params' => json_encode(['threshold' => 1])]);
+    makeSpikeLog();
     $averia();
     $avisos = [];
     Log::listen(function (MessageLogged $log) use (&$avisos): void {
@@ -119,6 +120,29 @@ it('avisa una vez por hora de una regla mal configurada', function (array $rule,
 })->with([
     'evaluador desconocido' => [['evaluator_key' => 'logs.error_spikes'], 'unknown evaluator_key'],
     'cron no válido' => [['schedule_cron' => 'cada hora'], 'invalid schedule_cron'],
+    'ventana con letras' => [['params' => '{"window_seconds":"cinco"}'], 'params must be integers from 1: window_seconds'],
+    'ventana con unidades' => [['params' => '{"window_seconds":"5m"}'], 'params must be integers from 1: window_seconds'],
+    'ventana negativa' => [['params' => '{"window_seconds":-60}'], 'params must be integers from 1: window_seconds'],
+    'umbral con letras' => [['params' => '{"threshold":"diez"}'], 'params must be integers from 1: threshold'],
+    'umbral cero y ventana con decimales' => [['params' => '{"threshold":0,"window_seconds":1.5}'], 'params must be integers from 1: threshold, window_seconds'],
+    'umbral que es una lista' => [['params' => '{"threshold":[1]}'], 'params must be integers from 1: threshold'],
+    'umbral que es sí o no' => [['params' => '{"threshold":true}'], 'params must be integers from 1: threshold'],
+    'parámetro que no existe' => [['params' => '{"treshold":5}'], 'unknown params: treshold'],
+]);
+
+it('admite los parámetros escritos como texto y pone los que faltan', function (?string $params, int $logs) {
+    config(['logs.error_spike_threshold' => 3]);
+    makeRule(['params' => $params]);
+    foreach (range(1, $logs) as $_) {
+        makeSpikeLog();
+    }
+    $this->mock(NotificationPublisher::class)->shouldReceive('send')->once();
+
+    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+})->with([
+    'como texto' => ['{"threshold":"2","window_seconds":"60"}', 2],
+    'uno vacío' => ['{"threshold":null}', 3],
+    'ninguno' => [null, 3],
 ]);
 
 it('no siembra datos de prueba en producción', function () {

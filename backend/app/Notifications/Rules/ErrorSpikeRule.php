@@ -9,25 +9,51 @@ use Maya\Messaging\Publishers\NotificationPublisher;
 
 class ErrorSpikeRule implements ScheduledNotificationRule
 {
+    private const MAX = 2_147_483_647;
+
     public function __construct(
         private readonly LogRepositoryInterface $logRepository,
     ) {}
+
+    public static function invalidParams(array $params): ?string
+    {
+        $unknown = array_diff_key($params, self::settings([]));
+        if ($unknown !== []) {
+            return 'unknown params: '.implode(', ', array_keys($unknown));
+        }
+
+        $invalid = array_filter(self::settings($params), static fn (mixed $value): bool => ! (is_int($value) || is_string($value))
+            || filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX]]) === false);
+
+        return $invalid === [] ? null : 'params must be integers from 1: '.implode(', ', array_keys($invalid));
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private static function settings(array $params): array
+    {
+        return array_filter($params, static fn (mixed $value): bool => $value !== null) + [
+            'window_seconds' => config('logs.error_spike_window_seconds', 60),
+            'threshold' => config('logs.error_spike_threshold', 10),
+        ];
+    }
 
     /**
      * @param  array<string, mixed>  $params
      */
     public function evaluate(NotificationPublisher $publisher, array $params, string $severity, RuleAudience $audience): int
     {
-        $windowSeconds = (int) ($params['window_seconds'] ?? config('logs.error_spike_window_seconds', 60));
-        $threshold = (int) ($params['threshold'] ?? config('logs.error_spike_threshold', 10));
+        $settings = self::settings($params);
 
         // Count critical and high severity logs in the window (data access via repo).
         $errorCount = $this->logRepository->countBySeveritiesSince(
             ['critical', 'high'],
-            now()->subSeconds($windowSeconds),
+            now()->subSeconds((int) $settings['window_seconds']),
         );
 
-        if ($errorCount < $threshold) {
+        if ($errorCount < (int) $settings['threshold']) {
             return 0;
         }
 
