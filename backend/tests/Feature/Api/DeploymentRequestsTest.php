@@ -369,7 +369,6 @@ it('believes an agent that comes back to say how the change ended', function () 
     $this->travel(11)->minutes();
     $this->getJson('/api/v1/deployments/maya-audit/requests')->assertJsonPath('data.0.message', __('deployments.silent'));
 
-    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
     tellProgress('dev', $id, ['status' => 'done'])->assertOk();
 
     $this->getJson("/api/v1/deployments/requests/{$id}")
@@ -378,6 +377,56 @@ it('believes an agent that comes back to say how the change ended', function () 
         ->assertJsonPath('data.elapsed_seconds', 660);
     tellProgress('dev', $id, ['status' => 'failed'])->assertConflict();
 });
+
+it('reopens a change whose agent comes back still working on it', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    reportEnvironment('dev');
+    $this->getJson('/api/v1/deployments/maya-audit/requests')->assertJsonPath('data.0.status', 'failed');
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertOk();
+
+    $this->getJson("/api/v1/deployments/requests/{$id}")
+        ->assertJsonPath('data.status', 'running')
+        ->assertJsonPath('data.message', null)
+        ->assertJsonPath('data.finished_at', null);
+    askChange(OLDEST, action: 'rollback')->assertConflict();
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+});
+
+it('does not reopen a change when there is another one, but believes how it ended', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    reportEnvironment('dev');
+    $other = askChange(OLDEST, action: 'rollback')->assertCreated()->json('data.id');
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+
+    expect(DeploymentRequest::query()->orderBy('id')->pluck('status', 'id')->map->value->all())
+        ->toBe([$id => 'done', $other => 'pending']);
+});
+
+it('does not reopen what nobody picked up nor what ended', function (Closure $end) {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    $end($id);
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
+})->with([
+    'nobody picked it up' => [function (): void {
+        test()->travel(3)->minutes();
+        claimAs('dev')->assertNoContent();
+    }],
+    'it failed' => [function (int $id): void {
+        claimAs('dev')->assertOk();
+        tellProgress('dev', $id, ['status' => 'failed'])->assertOk();
+    }],
+]);
 
 it('keeps each agent to its own environment', function () {
     reportEnvironment('dev');

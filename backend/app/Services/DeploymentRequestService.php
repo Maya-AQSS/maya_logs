@@ -162,8 +162,9 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 abort(404);
             }
             $status = DeploymentRequestStatus::from($report['status']);
-            // Se dio por fallida porque el agente calló: si al final dice cómo acabó, manda lo que dice.
-            $cameBack = $request->status === DeploymentRequestStatus::Failed && $request->message === self::SILENT && ! $status->isOpen();
+            // Se dio por fallida porque el agente calló: si vuelve, manda lo que dice.
+            $cameBack = $request->status === DeploymentRequestStatus::Failed && $request->message === self::SILENT
+                && (! $status->isOpen() || $this->canReopen($request));
             if ($request->status !== DeploymentRequestStatus::Running && ! $cameBack) {
                 Log::warning('deployments.report_after_close', [
                     'request_id' => $request->id,
@@ -185,6 +186,15 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
 
             return $request;
         });
+    }
+
+    /** Mientras el agente callaba se ha podido pedir otro cambio, y solo puede haber uno abierto por servicio y entorno. */
+    private function canReopen(DeploymentRequest $request): bool
+    {
+        // El mismo bloqueo que al pedirlo.
+        $this->deployments->stateForUpdate($request->service, $request->environment);
+
+        return ! $this->requests->hasOpen($request->service, $request->environment);
     }
 
     /**
