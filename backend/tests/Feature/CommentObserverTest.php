@@ -140,3 +140,22 @@ it('deleted publishes with previous payload', function () {
     expect($captured['previousValue']['content'] ?? null)->toBe('Texto');
     expect($captured['newValue'])->toBeNull();
 });
+
+it('de un comentario muy grande se audita el tamaño y la huella, y de los demás el texto entero', function () {
+    $audits = [];
+    $this->publisher->shouldReceive('publish')->andReturnUsing(function (...$args) use (&$audits): void {
+        $audits[] = unpackPublishArgs($args);
+    });
+    $grande = str_repeat('ñ', 40_000);
+    $normal = str_repeat('a', 65_536);
+    $resumen = ['bytes' => 80_000, 'sha256' => hash('sha256', $grande)];
+
+    $comment = Comment::create(['commentable_type' => ArchivedLog::class, 'commentable_id' => 1, 'user_id' => 'autor', 'content' => $grande]);
+    $comment->update(['content' => $normal]);
+    $comment->update(['content' => $grande]);
+    $comment->delete();
+
+    expect(array_column(array_column($audits, 'previousValue'), 'content'))->toBe([$resumen, $normal, $resumen])
+        ->and(array_column(array_column($audits, 'newValue'), 'content'))->toBe([$resumen, $normal, $resumen])
+        ->and($comment->content)->toBe($grande);
+});
