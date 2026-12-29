@@ -42,6 +42,7 @@ class EvaluateNotificationRules extends Command
         $app = MessagingConfig::appSlug();
         $now = now();
         $total = 0;
+        $exitCode = self::SUCCESS;
 
         foreach (NotificationRule::query()->forApp($app)->get() as $rule) {
             try {
@@ -66,6 +67,7 @@ class EvaluateNotificationRules extends Command
 
                 $this->stampRun((int) $rule->id, $now);
             } catch (Throwable $e) {
+                $exitCode = self::FAILURE;
                 Log::error('notifications.rule_execution_failed', [
                     'rule_id' => $rule->id ?? null,
                     'evaluator_key' => $rule->evaluator_key ?? null,
@@ -76,7 +78,7 @@ class EvaluateNotificationRules extends Command
 
         $this->info("Published {$total} notification(s)");
 
-        return self::SUCCESS;
+        return $exitCode;
     }
 
     private function misconfiguration(NotificationRule $rule): ?string

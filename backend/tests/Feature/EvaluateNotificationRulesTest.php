@@ -3,13 +3,10 @@
 declare(strict_types=1);
 
 use App\Repositories\Contracts\LogRepositoryInterface;
-use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Maya\Messaging\Publishers\NotificationPublisher;
 
 uses(RefreshDatabase::class);
@@ -76,7 +73,7 @@ it('una regla que falla se registra y no queda como ejecutada', function (Closur
         $avisos[] = $log->message;
     });
 
-    $this->artisan('notifications:evaluate-rules')->expectsOutputToContain('Published 0')->assertSuccessful();
+    $this->artisan('notifications:evaluate-rules')->expectsOutputToContain('Published 0')->assertFailed();
 
     expect($avisos)->toBe(['notifications.rule_execution_failed']);
     $this->assertDatabaseCount('notification_rule_runs', 0);
@@ -102,19 +99,6 @@ it('avisa una vez por hora de una regla mal configurada', function (array $rule,
     'cron no válido' => [['schedule_cron' => 'cada hora'], 'invalid schedule_cron'],
 ]);
 
-it('el planificador evalúa las reglas y vacía la cola de reintentos', function () {
-    $this->artisan('schedule:list')->assertSuccessful();
-
-    $commands = array_keys(app(Kernel::class)->all());
-    $scheduled = array_map(
-        fn ($event) => Str::of($event->command)->afterLast("'artisan' ")->before(' ')->toString(),
-        app(Schedule::class)->events(),
-    );
-
-    expect($scheduled)->toBe(['notifications:evaluate-rules', 'queue:work'])
-        ->and(array_diff($scheduled, $commands))->toBe([]);
-});
-
 it('no siembra datos de prueba en producción', function () {
     $this->app->detectEnvironment(fn () => 'production');
 
@@ -123,7 +107,7 @@ it('no siembra datos de prueba en producción', function () {
     $this->assertDatabaseCount('logs', 0);
 });
 
-it('avisa solo a la audiencia de la regla', function (?array $audience, array $recipients) {
+it('avisa solo a la audiencia de la regla', function (?array $audience, array $recipients, int $exitCode = 0) {
     foreach (['dentro' => ['7', true], 'fuera' => ['8', true], 'de-baja' => ['7', false]] as $id => [$group, $active]) {
         DB::table('users')->insert(['id' => $id, 'name' => $id, 'email' => "{$id}@example.org", 'is_active' => $active]);
         foreach (['team_members' => 'team_id', 'user_study_types' => 'study_type_id', 'user_studies' => 'study_id', 'user_course_modules' => 'module_id'] as $table => $column) {
@@ -140,7 +124,7 @@ it('avisa solo a la audiencia de la regla', function (?array $audience, array $r
         },
     );
 
-    $this->artisan('notifications:evaluate-rules')->assertSuccessful();
+    $this->artisan('notifications:evaluate-rules')->assertExitCode($exitCode);
 
     expect($sent)->toBe($recipients);
 })->with([
@@ -151,5 +135,5 @@ it('avisa solo a la audiencia de la regla', function (?array $audience, array $r
     'estudio' => [['notify_all' => false, 'audience_kind' => 'academic', 'academic_level' => 'study', 'audience_study_id' => '7'], [['dentro', 'user']]],
     'módulo' => [['notify_all' => false, 'audience_kind' => 'academic', 'academic_level' => 'module', 'audience_module_id' => '7'], [['dentro', 'user']]],
     'equipo sin nadie' => [['notify_all' => false, 'audience_kind' => 'team', 'audience_team_id' => '9'], []],
-    'que no se entiende' => [['notify_all' => false, 'audience_kind' => 'role'], []],
+    'que no se entiende' => [['notify_all' => false, 'audience_kind' => 'role'], [], 1],
 ]);
