@@ -86,6 +86,15 @@ return [
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'pong_timeout' => env('REVERB_APP_PONG_TIMEOUT', 10),
                 'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
+                // Solo emite el servidor: por defecto, Reverb deja que quien escucha un canal envíe
+                // mensajes a los demás, y sin límite.
+                'accept_client_events_from' => 'none',
+                'rate_limiting' => [
+                    'enabled' => true,
+                    'max_attempts' => 60,
+                    'decay_seconds' => 60,
+                    'terminate_on_limit' => false,
+                ],
             ],
         ],
 
