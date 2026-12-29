@@ -199,7 +199,8 @@ erDiagram
         jsonb       metadata                "Stack trace, contexto"
         bigint      matched_archived_log_id FK "nullable - issue conocido"
         boolean     resolved                "false por defecto"
-        timestamptz created_at
+        timestamptz created_at              "La hora que trae el log"
+        timestamptz received_at             "La hora de llegada"
     }
 
     archived_logs {
