@@ -13,5 +13,6 @@ return [
         'file_max' => "La ruta de l'arxiu no pot superar els 255 caràcters.",
         'line_integer' => 'La línia ha de ser un número enter.',
         'line_min' => 'La línia ha de ser com a mínim 1.',
+        'line_max' => 'La línia ha de ser com a màxim 2147483647.',
     ],
 ];

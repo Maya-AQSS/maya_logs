@@ -13,5 +13,6 @@ return [
         'file_max' => 'The file path may not be greater than 255 characters.',
         'line_integer' => 'The line must be an integer.',
         'line_min' => 'The line must be at least 1.',
+        'line_max' => 'The line may not be greater than 2147483647.',
     ],
 ];

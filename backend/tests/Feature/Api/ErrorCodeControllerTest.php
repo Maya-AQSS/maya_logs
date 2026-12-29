@@ -267,3 +267,14 @@ it('edita y filtra por un código tan largo como los que crea la ingesta', funct
     ])->assertOk();
     $this->getJson('/api/v1/logs?'.http_build_query(['error_code' => $codigo]))->assertOk()->assertJsonCount(1, 'data');
 });
+
+it('rechaza con 422 una línea que no cabe en la base de datos', function (string $method, Closure $url) {
+    $data = ['application_id' => $this->appId, 'code' => 'LINEA', 'name' => 'x'];
+
+    $this->json($method, $url(), [...$data, 'line' => 2_147_483_648])->assertUnprocessable()
+        ->assertJsonPath('errors.line.0', __('error_codes.validation.line_max'));
+    $this->json($method, $url(), [...$data, 'line' => 2_147_483_647])->assertSuccessful();
+})->with([
+    'al crear' => ['POST', fn () => '/api/v1/error-codes'],
+    'al editar' => ['PUT', fn () => '/api/v1/error-codes/'.makeErrorCode(test()->appId)],
+]);

@@ -13,5 +13,6 @@ return [
         'file_max' => 'La ruta del archivo no puede superar los 255 caracteres.',
         'line_integer' => 'La línea debe ser un número entero.',
         'line_min' => 'La línea debe ser como mínimo 1.',
+        'line_max' => 'La línea debe ser como máximo 2147483647.',
     ],
 ];
