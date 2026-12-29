@@ -205,20 +205,23 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
      */
     private function checkDirection(DeploymentVersionDto $target, ?DeploymentVersionDto $running, bool $isOlder, DeploymentAction $action): void
     {
-        // La que corre no está entre las que informa el agente: su sitio en la lista puede ser una suposición.
-        if ($running !== null && ! $running->release->exists) {
-            $isNewer = DeploymentVersions::isNewerThanRunning($target->release, $running->release);
-            if ($isNewer === null) {
-                foreach (DeploymentAction::cases() as $needed) {
-                    Gate::authorize('create', [DeploymentRequest::class, $needed]);
-                }
+        // Si la que corre no está entre las que informa el agente, su sitio en la lista puede ser una suposición. Y si
+        // no consta ninguna, no se sabe nada: puede ser la primera o que el agente no haya podido leerla.
+        $isNewer = match (true) {
+            $running === null => null,
+            $running->release->exists => ! $isOlder,
+            default => DeploymentVersions::isNewerThanRunning($target->release, $running->release),
+        };
 
-                return;
+        if ($isNewer === null) {
+            foreach (DeploymentAction::cases() as $needed) {
+                Gate::authorize('create', [DeploymentRequest::class, $needed]);
             }
-            $isOlder = ! $isNewer;
+
+            return;
         }
 
-        if ($isOlder !== ($action === DeploymentAction::Rollback)) {
+        if ($isNewer === ($action === DeploymentAction::Rollback)) {
             $this->reject('wrong_direction');
         }
     }

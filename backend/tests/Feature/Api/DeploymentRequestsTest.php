@@ -214,6 +214,26 @@ it('tells going up from going back when what runs is not among the reported vers
     'impossible to know, with both permissions' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'rollback', [], 201],
 ]);
 
+it('needs both permissions when nobody knows what runs in production', function (array $missing, string $version, string $action, int $status) {
+    config(['deployments.environment' => 'prod']);
+    $history = [
+        ['version' => OLDEST, 'deployed_at' => '2026-10-02T10:00:00Z', 'status' => 'ok'],
+        ['version' => '1.0.0', 'deployed_at' => '2026-11-17T12:36:00Z', 'status' => 'ok'],
+    ];
+    reportEnvironment('dev');
+    reportEnvironment('prod', ['history' => $history]);
+    reportEnvironment('prod', ['running_version' => null, 'history' => $history]);
+    DB::table('user_resolved_permissions')->whereIn('permission_slug', $missing)->delete();
+
+    askChange($version, 'prod', $action)->assertStatus($status);
+    expect(DeploymentRequest::count())->toBe($status === 201 ? 1 : 0);
+})->with([
+    'an old one, without permission to go back' => [['deployments.rollback'], OLDEST, 'deploy', 403],
+    'an old one, without permission to go up' => [['deployments.promote'], OLDEST, 'rollback', 403],
+    'the one in development, without permission to go back' => [['deployments.rollback'], '1.0.0', 'deploy', 403],
+    'with both' => [[], OLDEST, 'rollback', 201],
+]);
+
 it('publishes an untagged version with the number the user saw', function () {
     config(['deployments.environment' => 'prod']);
     reportEnvironment('dev', ['running_version' => NEWEST], ['next_version' => '1.1.0']);
