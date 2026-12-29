@@ -10,6 +10,7 @@ use App\Enums\Severity;
 use App\Models\ArchivedLog;
 use App\Models\Log;
 use App\Repositories\Contracts\LogRepositoryInterface;
+use App\Services\LogPayload;
 use App\Services\SeverityRankingService;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -31,12 +32,20 @@ class LogRepository implements LogRepositoryInterface
     private const SORT_DIRECTIONS = ['asc', 'desc'];
 
     /**
+     * Las columnas de un listado. Falta `metadata`, que solo se lee en el detalle: decodificada ocupa
+     * decenas de veces más que su texto y la de una página no cabe en memoria.
+     */
+    private const LIST_COLUMNS = [
+        'logs.id', 'logs.application_id', 'logs.error_code_id', 'logs.severity',
+        'logs.file', 'logs.line', 'logs.resolved', 'logs.created_at',
+    ];
+
+    /**
      * Devuelve una página de logs.
      */
     public function paginate(int $perPage = 25): LengthAwarePaginator
     {
-        return Log::query()
-            ->with(['application', 'errorCode'])
+        return $this->listQuery()
             ->latest('created_at')
             ->latest('id')
             ->paginate($perPage);
@@ -57,12 +66,24 @@ class LogRepository implements LogRepositoryInterface
      */
     public function latestForStream(int $limit = 10): Collection
     {
-        return Log::query()
-            ->with(['application', 'errorCode'])
+        return $this->listQuery()
             ->latest('created_at')
             ->latest('id')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * El mensaje se recorta a lo que admite la ingesta: solo afecta a los guardados antes de ese tope.
+     *
+     * @return Builder<Log>
+     */
+    private function listQuery(): Builder
+    {
+        return Log::query()
+            ->select(self::LIST_COLUMNS)
+            ->selectRaw('substr(logs.message, 1, ?) as message', [LogPayload::MAX_MESSAGE_BYTES])
+            ->with(['application', 'errorCode']);
     }
 
     /**
@@ -99,12 +120,10 @@ class LogRepository implements LogRepositoryInterface
 
         $needsApplicationJoin = $filter->sortBy === 'application' || $filter->appSlug !== null;
 
-        $query = Log::query()
-            ->select('logs.*')
+        $query = $this->listQuery()
             ->addSelect([
                 'is_archived' => $archivedFlagSubquery->limit(1),
-            ])
-            ->with(['application', 'errorCode']);
+            ]);
 
         if ($needsApplicationJoin) {
             $query->leftJoin('applications', 'applications.id', '=', 'logs.application_id');

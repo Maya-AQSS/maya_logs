@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\LogMetadata;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,7 +20,7 @@ class Log extends Model
     protected function casts(): array
     {
         return [
-            'metadata' => 'array',
+            'metadata' => LogMetadata::class,
             'resolved' => 'boolean',
             'created_at' => 'datetime',
             'line' => 'integer',

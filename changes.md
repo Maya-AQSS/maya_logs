@@ -152,3 +152,12 @@ Los refactors que preservan comportamiento NO se registran aquí.
   - Un `Accept-Language` en valenciano (`ca`) recibe los mensajes en valenciano (antes, en castellano).
 - **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
 - **Impacto en cliente**: el frontend ya trata estos códigos; sus formularios usan los mismos límites.
+
+## [LARAVEL-13] Respuestas que cambian al corregir la auditoría de seguridad
+
+- **Fecha**: 2026-12-29
+- **Severidad**: LOW
+- **Qué cambió**:
+  - `GET /logs` y `GET /archived-logs` ya no llevan `metadata` ni `metadata_formatted`: solo el detalle.
+  - Un log guarda como mucho 64 KB de mensaje y 64 KB de `metadata`; lo que pasa se recorta y se marca. Una `metadata`
+    demasiado grande o con más de 31 niveles se guarda como texto en `metadata.value`.

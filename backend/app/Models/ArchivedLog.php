@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\LogMetadata;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,7 +49,7 @@ class ArchivedLog extends Model
     protected function casts(): array
     {
         return [
-            'metadata' => 'array',
+            'metadata' => LogMetadata::class,
             'original_created_at' => 'datetime',
             'archived_at' => 'datetime',
             'deleted_at' => 'datetime',
