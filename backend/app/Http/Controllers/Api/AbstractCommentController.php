@@ -52,9 +52,14 @@ abstract class AbstractCommentController extends Controller
     {
         $this->assertParentExists($parentId);
 
-        $comments = $this->commentService->listForCommentable($this->commentableType(), $parentId);
+        $comments = $this->eachResource(
+            $this->commentService->listForCommentable($this->commentableType(), $parentId),
+            $request,
+        );
 
-        return response()->streamJson(['data' => $this->eachResource($comments, $request)], encodingOptions: 0);
+        // valid() lee los primeros antes de responder: si la base de datos falla, todavía puede ser un
+        // error. Si falla más tarde, el JSON llega cortado y quien lo pide no puede leerlo.
+        return response()->streamJson(['data' => $comments->valid() ? $comments : []], encodingOptions: 0);
     }
 
     /**

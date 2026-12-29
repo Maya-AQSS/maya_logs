@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 use Maya\Auth\Middleware\RequirePermissionMiddleware;
@@ -111,6 +112,21 @@ it('lista muchos comentarios del más reciente al más antiguo, sin tenerlos tod
 
     expect($orden)->toBe(array_map(strval(...), range(20, 1)))
         ->and((memory_get_peak_usage() - $antes) / 1024 / 1024)->toBeLessThan(20);
+});
+
+it('si la base de datos falla al leer los comentarios, da un error y no un 200 a medias', function () {
+    DB::table('comments')->insert([
+        'commentable_type' => \App\Models\ArchivedLog::class, 'commentable_id' => $this->archivedLogId,
+        'user_id' => $this->userId, 'content' => 'x', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::listen(function ($query): void {
+        // Ya se sabe qué comentarios hay, y falta leerlos.
+        if (str_starts_with($query->sql, 'select "id" from "comments"')) {
+            Schema::rename('comments', 'comments_averiada');
+        }
+    });
+
+    $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertStatus(500);
 });
 
 it('returns 404 when archived log does not exist', function () {
