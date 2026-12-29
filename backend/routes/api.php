@@ -45,7 +45,8 @@ Route::prefix('v1')->group(function () {
         });
 
         // ── Rutas protegidas por JWT + permiso de acceso a la app ──
-        Route::middleware(['jwt', 'permission:logs.login'])->group(function () {
+        // Los logs pueden llevar datos personales: el navegador no debe guardarlos en disco.
+        Route::middleware(['jwt', 'permission:logs.login', 'cache.headers:no_store'])->group(function () {
 
                 // Dashboard (BFF): cards de severidad + totales por aplicación
                 Route::get('/dashboard', [DashboardController::class, 'index']);

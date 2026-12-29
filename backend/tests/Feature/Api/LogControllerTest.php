@@ -401,3 +401,11 @@ it('no publica una avería como un log que no existe', function (Throwable $erro
     'avería' => [new RuntimeException('bd caída'), 500, 'LAR-LOG-021', 'high'],
     'no existe' => [new ModelNotFoundException, 404, 'LAR-LOG-019', 'medium'],
 ]);
+
+it('el navegador no guarda en disco las respuestas con logs', function (string $url) {
+    $id = makeLog();
+
+    $header = $this->get(str_replace('{id}', (string) $id, $url))->assertOk()->baseResponse->headers;
+
+    expect($header->hasCacheControlDirective('no-store'))->toBeTrue();
+})->with(['/api/v1/logs', '/api/v1/logs/{id}', '/api/v1/logs/stream', '/api/v1/dashboard']);
