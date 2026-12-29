@@ -35,7 +35,7 @@ it('does not dispatch LogWasArchived when repository returns an existing archive
         ->with(7, 'user-subject')
         ->andReturn($existing);
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
 
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
     $out = $sut->archiveFromLogId(7, 'user-subject');
@@ -57,7 +57,7 @@ it('dispatches LogWasArchived when model indicates recent creation', function ()
         ->once()
         ->andReturn($created);
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
 
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
     $sut->archiveFromLogId(1, 'actor-id');
@@ -79,7 +79,7 @@ it('does not emit event when update values match current values', function () {
     $repo->shouldReceive('findOrFail')->once()->with(10)->andReturn($log);
     $repo->shouldReceive('updateArchivedFields')->never();
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
     $sut->updateArchivedFields(10, ['description' => 'igual'], 'quien-edita');
@@ -100,7 +100,7 @@ it('emits ArchivedLogFieldsWereUpdated when there is a change', function () {
         ->once()
         ->with($log, ['description' => 'nuevo']);
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
     $sut->updateArchivedFields(11, ['description' => 'nuevo'], 'quien-edita');
@@ -125,7 +125,7 @@ it('does not emit ArchivedLogWasDeleted when repository returns false', function
     $repo->shouldReceive('findOrFail')->once()->with(3)->andReturn($log);
     $repo->shouldReceive('delete')->once()->with($log)->andReturn(false);
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
     $sut->delete(3, 'quien-borra');
@@ -145,7 +145,7 @@ it('emits ArchivedLogWasDeleted when repository returns true', function () {
     $repo->shouldReceive('findOrFail')->once()->with(4)->andReturn($log);
     $repo->shouldReceive('delete')->once()->with($log)->andReturn(true);
 
-    $publisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $publisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
     $sut = new ArchivedLogService($repo, $publisher, new SeverityRankingService, new ArchivedFieldsValidator);
 
     $sut->delete(4, 'quien-borra');

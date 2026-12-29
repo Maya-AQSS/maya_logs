@@ -12,7 +12,7 @@ use Maya\Messaging\Publishers\LogPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
 
 it('calls findOrFail then repository resolved', function () {
-    $log = $this->createMock(Log::class);
+    $log = $this->createStub(Log::class);
 
     $repository = $this->createMock(LogRepositoryInterface::class);
     $repository->expects($this->once())
@@ -30,7 +30,7 @@ it('calls findOrFail then repository resolved', function () {
     $auditPublisher->expects($this->once())
         ->method('publish');
 
-    $resilientLogPublisher = new ResilientLogPublisher($this->createMock(LogPublisher::class));
+    $resilientLogPublisher = new ResilientLogPublisher($this->createStub(LogPublisher::class));
 
     $service = new LogService($repository, $auditPublisher, $resilientLogPublisher);
     $service->resolved(42, 'jwt-subject-id');
