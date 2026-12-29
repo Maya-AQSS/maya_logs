@@ -176,3 +176,33 @@ it('returns 404 when posting comment to non-existent archived log', function () 
 
     $response->assertNotFound();
 });
+
+it('cada persona puede escribir 20 comentarios por minuto, entre nuevos y editados', function () {
+    $url = "/api/v1/archived-logs/{$this->archivedLogId}/comments";
+    $id = $this->postJson($url, ['content' => 'uno'])->assertCreated()->json('id');
+    foreach (range(2, 20) as $i) {
+        $this->patchJson("/api/v1/comments/{$id}", ['content' => "edición {$i}"])->assertOk();
+    }
+
+    $this->postJson($url, ['content' => 'veintiuno'])->assertTooManyRequests();
+    $this->patchJson("/api/v1/comments/{$id}", ['content' => 'veintiuno'])->assertTooManyRequests();
+    $this->getJson($url)->assertOk();
+
+    $otra = User::forceCreate([
+        'id' => (string) Str::uuid(), 'email' => 'otra@maya.localhost', 'name' => 'Otra', 'first_name' => 'Otra',
+        'last_name' => 'Persona', 'username' => 'otra', 'is_active' => true,
+    ]);
+    app('events')->listen(RouteMatched::class, fn ($event) => $event->request->attributes->set('jwt_user', ['id' => $otra->id]));
+    $this->postJson($url, ['content' => 'de otra persona'])->assertCreated();
+});
+
+it('el límite de comentarios se aplica cuando ya se sabe quién llama', function (string $method, string $uri) {
+    // El kernel pasa al router los alias y el orden de bootstrap/app.php.
+    app(Illuminate\Contracts\Http\Kernel::class);
+    $route = app('router')->getRoutes()->match(Illuminate\Http\Request::create("/api/v1/{$uri}", $method));
+    $middleware = app('router')->gatherRouteMiddleware($route);
+    $throttle = array_search(Illuminate\Routing\Middleware\ThrottleRequests::class.':comments', $middleware, true);
+
+    expect($throttle)->toBeInt()
+        ->and(array_search(JwtMiddleware::class, $middleware, true))->toBeLessThan($throttle);
+})->with([['POST', 'archived-logs/1/comments'], ['POST', 'error-codes/1/comments'], ['PATCH', 'comments/1'], ['PUT', 'comments/1']]);

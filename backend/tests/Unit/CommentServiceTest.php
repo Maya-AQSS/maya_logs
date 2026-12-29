@@ -16,7 +16,6 @@ use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\LogPublisher;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
-use Mews\Purifier\Facades\Purifier;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -143,11 +142,6 @@ it('createForCommentable sanitizes content and delegates to repository', functio
     $storedComment = makeCommentModel($userId, '<p>Valid content</p>');
     $storedComment->setRelation('user', $user);
 
-    Purifier::shouldReceive('clean')
-        ->with('<p>Valid content</p>', 'rich_comment')
-        ->once()
-        ->andReturn('<p>Valid content</p>');
-
     $this->mockRepo
         ->shouldReceive('createForCommentable')
         ->with(ErrorCode::class, $commentable->id, $userId, '<p>Valid content</p>')
@@ -163,9 +157,6 @@ it('createForCommentable throws ValidationException when content is blank after 
     $commentable = new ErrorCode;
     $commentable->id = 1;
 
-    Purifier::shouldReceive('clean')
-        ->andReturn('<p>   </p>');
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', '<p>   </p>'))
@@ -177,9 +168,6 @@ it('createForCommentable throws ValidationException when content exceeds 10MB', 
     $commentable->id = 1;
 
     $bigContent = '<p>'.str_repeat('a', 10 * 1024 * 1024 + 1).'</p>';
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($bigContent);
 
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
@@ -193,9 +181,6 @@ it('createForCommentable throws ValidationException for invalid base64 image', f
 
     $html = '<img src="data:image/png;base64,!!!invalid!!!">';
 
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', $html))
@@ -206,12 +191,9 @@ it('createForCommentable throws ValidationException for embedded image exceeding
     $commentable = new ErrorCode;
     $commentable->id = 1;
 
-    $largeImage = str_repeat("\x89PNG", 600_000); // >2MB
+    $largeImage = "\x89PNG\r\n\x1A\n".str_repeat('a', 2 * 1024 * 1024);
     $encoded = base64_encode($largeImage);
     $html = '<img src="data:image/png;base64,'.$encoded.'">';
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
 
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
@@ -227,9 +209,6 @@ it('createForCommentable throws ValidationException for disallowed image magic b
     $encoded = base64_encode($bmpData);
     $html = '<img src="data:image/png;base64,'.$encoded.'">';
 
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', $html))
@@ -241,9 +220,9 @@ it('createForCommentable passes for content with only an img tag', function () {
     $commentable->id = 1;
     $userId = 'user-1';
 
-    $pngData = "\x89PNG".str_repeat("\x00", 20);
+    $pngData = "\x89PNG\r\n\x1A\n".str_repeat("\x00", 20);
     $encoded = base64_encode($pngData);
-    $html = '<img src="data:image/png;base64,'.$encoded.'">';
+    $html = '<img src="data:image/png;base64,'.$encoded.'" alt="foto">';
 
     $user = new User;
     $user->id = $userId;
@@ -251,9 +230,6 @@ it('createForCommentable passes for content with only an img tag', function () {
 
     $stored = makeCommentModel($userId, $html);
     $stored->setRelation('user', $user);
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
 
     $this->mockRepo
         ->shouldReceive('createForCommentable')
@@ -279,11 +255,6 @@ it('updateContent sanitizes and delegates to repository', function () {
     $updated = makeCommentModel($userId, '<p>New content</p>');
     $updated->setRelation('user', $user);
 
-    Purifier::shouldReceive('clean')
-        ->with('<p>New content</p>', 'rich_comment')
-        ->once()
-        ->andReturn('<p>New content</p>');
-
     $this->mockRepo
         ->shouldReceive('updateContent')
         ->with($comment->id, '<p>New content</p>')
@@ -297,9 +268,6 @@ it('updateContent sanitizes and delegates to repository', function () {
 
 it('updateContent throws ValidationException when new content is blank', function () {
     $comment = makeCommentModel('user-1', '<p>Old content</p>');
-
-    Purifier::shouldReceive('clean')
-        ->andReturn('');
 
     $this->mockRepo->shouldNotReceive('updateContent');
 

@@ -145,7 +145,6 @@ Los refactors que preservan comportamiento NO se registran aquí.
   - `date_to` sin hora incluye el día entero en `/logs` y `/archived-logs`.
   - `/logs?sort_by=severity` ordena por gravedad, no por orden alfabético.
   - Editar o borrar un comentario de un archivado borrado da 404, igual que leerlo.
-  - Un comentario con más de 40.000 etiquetas HTML da 422.
   - `GET /logs/stream` da 500 si no puede leer los logs (antes, 200 sin datos).
   - `errors_since_deploy` es `null` si el servicio no es una aplicación registrada (antes, 0).
   - Si no se pueden leer los permisos, las acciones responden 503 (antes, 403). Solo desde la 0.24 de los paquetes.
@@ -161,3 +160,8 @@ Los refactors que preservan comportamiento NO se registran aquí.
   - `GET /logs` y `GET /archived-logs` ya no llevan `metadata` ni `metadata_formatted`: solo el detalle.
   - Un log guarda como mucho 64 KB de mensaje y 64 KB de `metadata`; lo que pasa se recorta y se marca. Una `metadata`
     demasiado grande o con más de 31 niveles se guarda como texto en `metadata.value`.
+  - Un comentario con etiquetas admite 100 KB, sin contar las imágenes incrustadas, y da 422 si pasa o si sanearlo costaría
+    demasiado. El texto sin etiquetas sigue llegando a 10 MB.
+  - Crear o editar más de 20 comentarios por minuto y persona da 429.
+  - `GET /archived-logs/{id}/comments` y `GET /error-codes/{id}/comments` dan 500 si no pueden leer los comentarios (antes,
+    200 con el JSON a medias).

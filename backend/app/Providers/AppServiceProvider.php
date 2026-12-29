@@ -41,7 +41,11 @@ use App\Services\ErrorCodeService;
 use App\Services\LogService;
 use App\Services\PanelUserService;
 use App\Services\SeverityRankingService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Maya\Auth\Support\JwtSubject;
 use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
 use Maya\Profile\Repositories\Contracts\UserProfileResolverInterface;
@@ -90,6 +94,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->ensureSecretsAreSet();
+
+        // Sanear un comentario puede costar cerca de un segundo de CPU.
+        RateLimiter::for('comments', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by(JwtSubject::fromRequest($request) ?? (string) $request->ip()));
 
         // Bloque de bootstrap FDW compartido (shared-platform-laravel):
         // forceScheme(https) en production/staging, Broadcast::routes bajo

@@ -26,6 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Http\Middleware\SetLocaleFromAcceptLanguage::class,
             ],
         ]);
+        // Laravel adelanta los límites de peticiones: sin esto se aplicarían antes de saber quién llama.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\ThrottleRequests::class,
+            prepend: \Maya\Auth\Middleware\JwtMiddleware::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         /**

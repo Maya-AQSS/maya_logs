@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Services\CommentContentSanitizer;
 use Illuminate\Validation\ValidationException;
-use Mews\Purifier\Facades\Purifier;
 
 uses(\Tests\TestCase::class);
 
@@ -12,132 +11,14 @@ beforeEach(function () {
     $this->sanitizer = new CommentContentSanitizer();
 });
 
-// Purifier::clean passes through whatever we give it in tests (with config 'rich_comment').
-// We mock the Purifier facade to avoid configuring HTMLPurifier in tests.
+const PNG = "\x89PNG\r\n\x1A\n";
 
-it('returns sanitized content for plain text', function () {
-    Purifier::shouldReceive('clean')
-        ->with('<p>Hello world</p>', 'rich_comment')
-        ->once()
-        ->andReturn('<p>Hello world</p>');
+function embeddedImage(string $binary, string $type = 'png'): string
+{
+    return "data:image/{$type};base64,".base64_encode($binary);
+}
 
-    $result = $this->sanitizer->sanitize('<p>Hello world</p>');
-
-    expect($result)->toBe('<p>Hello world</p>');
-});
-
-it('throws ValidationException for blank text after sanitization', function () {
-    Purifier::shouldReceive('clean')
-        ->andReturn('<p>   </p>');
-
-    expect(fn () => $this->sanitizer->sanitize('<p>   </p>'))
-        ->toThrow(ValidationException::class);
-});
-
-it('passes for content with only an image tag', function () {
-    $imgHtml = '<img src="data:image/png;base64,' . base64_encode(str_pad("\x89PNG", 20, "\x00")) . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($imgHtml);
-
-    $result = $this->sanitizer->sanitize($imgHtml);
-    expect($result)->toBe($imgHtml);
-});
-
-it('throws ValidationException when content exceeds 10MB', function () {
-    $bigContent = str_repeat('a', 10 * 1024 * 1024 + 1);
-    $html = '<p>' . $bigContent . '</p>';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    expect(fn () => $this->sanitizer->sanitize($html))
-        ->toThrow(ValidationException::class);
-});
-
-it('passes for content exactly at size limit', function () {
-    // Build content just at limit (strlen of full html ≤ 10MB)
-    $content = '<p>' . str_repeat('x', 10 * 1024 * 1024 - 7) . '</p>';
-    Purifier::shouldReceive('clean')
-        ->andReturn($content);
-
-    $result = $this->sanitizer->sanitize($content);
-    expect($result)->toBe($content);
-});
-
-it('throws ValidationException for embedded image exceeding 2MB', function () {
-    $largeImage = str_repeat("\x89PNG", 600_000); // >2MB
-    $encoded = base64_encode($largeImage);
-    $html = '<img src="data:image/png;base64,' . $encoded . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    expect(fn () => $this->sanitizer->sanitize($html))
-        ->toThrow(ValidationException::class);
-});
-
-it('throws ValidationException for image with invalid base64', function () {
-    $html = '<img src="data:image/png;base64,!!!invalid!!!">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    expect(fn () => $this->sanitizer->sanitize($html))
-        ->toThrow(ValidationException::class);
-});
-
-it('throws ValidationException for image with disallowed magic bytes (not PNG/JPEG/GIF/WEBP)', function () {
-    // BMP magic bytes — not in the allowed list
-    $bmpData = str_pad('BM', 20, "\x00");
-    $encoded = base64_encode($bmpData);
-    $html = '<img src="data:image/png;base64,' . $encoded . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    expect(fn () => $this->sanitizer->sanitize($html))
-        ->toThrow(ValidationException::class);
-});
-
-it('passes for valid JPEG embedded image', function () {
-    $jpegData = "\xFF\xD8\xFF" . str_repeat("\x00", 20);
-    $encoded = base64_encode($jpegData);
-    $html = '<img src="data:image/jpeg;base64,' . $encoded . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    $result = $this->sanitizer->sanitize($html);
-    expect($result)->toBe($html);
-});
-
-it('passes for valid GIF embedded image', function () {
-    $gifData = 'GIF8' . str_repeat("\x00", 20);
-    $encoded = base64_encode($gifData);
-    $html = '<img src="data:image/gif;base64,' . $encoded . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    $result = $this->sanitizer->sanitize($html);
-    expect($result)->toBe($html);
-});
-
-it('passes for valid WEBP embedded image', function () {
-    $webpData = 'RIFF' . "\x00\x00\x00\x00" . 'WEBP' . str_repeat("\x00", 10);
-    $encoded = base64_encode($webpData);
-    $html = '<img src="data:image/webp;base64,' . $encoded . '">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    $result = $this->sanitizer->sanitize($html);
-    expect($result)->toBe($html);
-});
-
-it('skips non-data-uri image src without throwing', function () {
-    $html = '<p>text</p><img src="https://example.com/img.png">';
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
-    $result = $this->sanitizer->sanitize($html);
-    expect($result)->toBe($html);
-});
-
-// Sin mock: el perfil real de config/purifier.php, para que una subida de HTMLPurifier no lo cambie en silencio.
+// El perfil real de config/purifier.php, para que una subida de HTMLPurifier no lo cambie en silencio.
 it('aplica el perfil rich_comment de verdad', function (string $html, string $expected) {
     expect($this->sanitizer->sanitize($html))->toBe($expected);
 })->with([
@@ -151,20 +32,102 @@ it('aplica el perfil rich_comment de verdad', function (string $html, string $ex
     'conserva el resaltado' => ['<p><mark data-color="#ff0">m</mark></p>', '<p><mark data-color="#ff0">m</mark></p>'],
 ]);
 
-it('rechaza antes de sanear el HTML que agotaría la memoria', function (string $html) {
-    Purifier::shouldReceive('clean')->never();
+it('devuelve a su sitio las imágenes incrustadas', function (string $binary, string $declaredType, string $type) {
+    $html = '<p>a</p><img src="%s" alt="foto" />';
 
-    expect(fn () => $this->sanitizer->sanitize($html))
-        ->toThrow(ValidationException::class, __('comments.editor.comment_too_large'));
+    expect($this->sanitizer->sanitize(sprintf($html, embeddedImage($binary, $declaredType)).'<p>b</p>'))
+        ->toBe(str_replace(' />', '>', sprintf($html, embeddedImage($binary, $type))).'<p>b</p>');
 })->with([
-    'demasiadas etiquetas' => [str_repeat('<b>a</b>', 20_001)],
-    'más de 10 MB en total' => ['<img src="data:image/png;base64,'.str_repeat('A', 11 * 1024 * 1024).'">'],
+    'PNG' => fn () => [PNG.str_repeat("\0", 20), 'png', 'png'],
+    'JPEG' => fn () => ["\xFF\xD8\xFF".str_repeat("\0", 20), 'jpeg', 'jpeg'],
+    'GIF' => fn () => ['GIF89a'.str_repeat("\0", 20), 'gif', 'gif'],
+    'con otro tipo del que dice' => fn () => ["\xFF\xD8\xFF".str_repeat("\0", 20), 'png', 'jpeg'],
+    'de casi 2 MB' => fn () => [PNG.random_bytes(2 * 1024 * 1024 - 8), 'png', 'png'],
 ]);
 
-it('sanea un comentario con todas las etiquetas que admite', function () {
-    $html = str_repeat('<b>a</b>', 20_000);
+it('admite varias imágenes, en cualquier atributo o en el texto', function () {
+    $images = array_map(fn (int $i): string => embeddedImage(PNG.str_repeat((string) $i, 200_000)), range(0, 11));
+    $html = implode('', array_map(fn (string $src): string => "<img src=\"{$src}\" alt=\"\">", $images))
+        ."<p><a href=\"{$images[1]}\">a</a> {$images[2]}</p>";
 
-    memory_reset_peak_usage();
-    expect($this->sanitizer->sanitize($html))->toBe($html)
-        ->and(memory_get_peak_usage(true) / 1024 / 1024)->toBeLessThan(256);
+    expect($this->sanitizer->sanitize($html))->toBe($html);
 });
+
+it('quita lo que no es una imagen admitida', function (string $src) {
+    expect($this->sanitizer->sanitize("<p>a</p><img src=\"{$src}\">"))->toBe('<p>a</p>')
+        ->and(fn () => $this->sanitizer->sanitize("<img src=\"{$src}\">"))->toThrow(ValidationException::class);
+})->with([
+    'base64 no válido' => 'data:image/png;base64,!!!invalid!!!',
+    'BMP' => fn () => embeddedImage(str_pad('BM', 20, "\0")),
+    'WEBP' => fn () => embeddedImage('RIFF'."\0\0\0\0".'WEBP'.str_repeat("\0", 10), 'webp'),
+    'SVG' => fn () => embeddedImage('<svg onload="alert(1)"></svg>', 'svg+xml'),
+    'PNG que dice ser SVG' => fn () => embeddedImage(PNG.str_repeat("\0", 20), 'svg+xml'),
+]);
+
+it('rechaza las imágenes que no caben o no son del tipo admitido', function (string $html, string $reason) {
+    expect(fn () => $this->sanitizer->sanitize($html))
+        ->toThrow(ValidationException::class, __("comments.editor.{$reason}"));
+})->with([
+    'más de 2 MB' => fn () => ['<img src="'.embeddedImage(PNG.str_repeat('a', 2 * 1024 * 1024)).'">', 'image_too_large'],
+    'más de 2 MB, con otro src en el texto alternativo' => fn () => [
+        '<img src="'.embeddedImage(PNG.str_repeat('a', 3 * 1024 * 1024)).'" alt=" src=\'x\'">', 'image_too_large',
+    ],
+    'HTML grande que dice ser una imagen' => fn () => [
+        '<img src="'.embeddedImage(str_repeat('<b>', 100_000)).'" alt=" src=\'x\'">', 'image_invalid_type',
+    ],
+]);
+
+it('un comentario sin texto ni imágenes no vale', function (string $html) {
+    expect(fn () => $this->sanitizer->sanitize($html))->toThrow(ValidationException::class);
+})->with(['<p>   </p>', '<p><br></p>', '<script>alert(1)</script>']);
+
+it('el texto sin etiquetas puede llegar a 10 MB', function () {
+    $text = str_repeat('línea de un log ', 600_000);
+
+    expect($this->sanitizer->sanitize($text))->toBe($text)
+        ->and(fn () => $this->sanitizer->sanitize($text.$text))
+        ->toThrow(ValidationException::class, __('comments.editor.comment_too_large'));
+});
+
+/** Los MB y los segundos de CPU que gasta: con el corte de PHP serían 256 y 60. */
+function expectCheap(Closure $work): void
+{
+    $cpu = function (): float {
+        $usage = getrusage();
+
+        return $usage['ru_utime.tv_sec'] + $usage['ru_utime.tv_usec'] / 1e6;
+    };
+    memory_reset_peak_usage();
+    $before = [$cpu(), memory_get_usage()];
+
+    $work();
+
+    expect($cpu() - $before[0])->toBeLessThan(5)
+        ->and((memory_get_peak_usage() - $before[1]) / 1024 / 1024)->toBeLessThan(150);
+}
+
+it('rechaza enseguida el HTML que costaría demasiado sanear', function (string $html) {
+    expectCheap(fn () => expect(fn () => $this->sanitizer->sanitize($html))
+        ->toThrow(ValidationException::class, __('comments.editor.comment_too_large')));
+})->with([
+    'muchos atributos' => fn () => '<p '.implode(' ', array_map(fn (int $i): string => "a{$i}", range(1, 300_000))).'>hola</p>',
+    'muchas etiquetas' => fn () => str_repeat('<b>a</b>', 20_001),
+    'un enlace largo que se repetiría en cada párrafo' => fn () => '<a href="http://a/'.str_repeat('a', 50_000).'">'.str_repeat('<p>x', 12_000),
+    'un enlace a una imagen que se repetiría en cada párrafo' => fn () => '<a href="'.embeddedImage(PNG.str_repeat('a', 1_000_000)).'">'.str_repeat('<p>x', 1_000),
+    'mucho formato que se repetiría en cada lista' => fn () => str_repeat('<b><i>', 100).str_repeat('<ul><li>x</ul>', 7_000),
+    'más de 10 MB en total' => fn () => '<img src="data:image/png;base64,'.str_repeat('A', 11 * 1024 * 1024).'">',
+]);
+
+it('sanea enseguida lo que más cuesta de lo que admite', function (string $html) {
+    expectCheap(fn () => expect($this->sanitizer->sanitize($html))->toContain('x'));
+})->with([
+    'muchos atributos' => fn () => '<p '.implode(' ', array_map(fn (int $i): string => "a{$i}", range(1, 14_000))).'>x</p>',
+    'muchos atributos entre los datos de una imagen' => fn () => '<p title="src="'.embeddedImage(PNG.'1234')
+        .implode('/', array_map(fn (int $i): string => "a{$i}", range(1, 300_000))).'"">x</p>',
+    'párrafos' => fn () => str_repeat('<p>x', 25_000),
+    'formato alrededor de bloques' => fn () => '<b><i>'.str_repeat('<ul><li>x</ul>', 1_500),
+    'listas anidadas del editor' => fn () => str_repeat(
+        str_repeat('<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><div>', 5).'<p><strong>x</strong></p>'.str_repeat('</div></li></ul>', 5),
+        170,
+    ),
+]);
