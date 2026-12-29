@@ -283,6 +283,59 @@ it('cancels at once what nobody has picked up, and tells the agent about the res
     tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
 });
 
+it('writes down and audits who asks for a change and who cancels it', function () {
+    $audits = recordAudits();
+    reportEnvironment('dev');
+    $other = (string) Str::uuid();
+    foreach (['logs.login', 'deployments.index', 'deployments.promote'] as $slug) {
+        DB::table('user_resolved_permissions')->insert(['user_id' => $other, 'permission_slug' => $slug]);
+    }
+    $as = fn (string $userId) => app('events')->listen(RouteMatched::class,
+        fn ($event) => $event->request->attributes->set('jwt_user', ['id' => $userId, 'sub' => $userId]));
+
+    $pending = askChange()->json('data.id');
+    $as($other);
+    $this->postJson("/api/v1/deployments/requests/{$pending}/cancel")->assertOk();
+
+    $running = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $as($this->userId);
+    $this->postJson("/api/v1/deployments/requests/{$running}/cancel")->assertOk();
+    // Otra vez, y otra persona: sigue constando la primera.
+    $as($other);
+    $this->postJson("/api/v1/deployments/requests/{$running}/cancel")->assertOk()->assertJsonPath('data.cancel_requested', true);
+
+    expect(DeploymentRequest::query()->orderBy('id')->pluck('cancelled_by')->all())->toBe([$other, $this->userId])
+        ->and(array_map(fn (array $audit): array => [$audit['entity'], $audit['action'], $audit['user']], $audits->getArrayCopy()))->toBe([
+            ['deployment_request', 'request', $this->userId],
+            ['deployment_request', 'cancel', $other],
+            ['deployment_request', 'request', $other],
+            ['deployment_request', 'cancel', $this->userId],
+        ])
+        ->and(json_encode($audits[0]['new']))->toBe(json_encode([
+            'service' => 'maya-audit', 'environment' => 'dev', 'action' => 'deploy', 'version' => NEWEST, 'tag' => null,
+            'from_version' => '1.0.0', 'rehearsal' => false,
+        ]))
+        ->and(json_encode([$audits[1]['previous'], $audits[1]['new']]))
+        ->toBe('[{"status":"pending"},{"status":"cancelled","cancel_requested":false}]')
+        ->and(json_encode([$audits[3]['previous'], $audits[3]['new']]))
+        ->toBe('[{"status":"running"},{"status":"running","cancel_requested":true}]');
+});
+
+it('does not audit a change that is refused', function () {
+    $audits = recordAudits();
+    reportEnvironment('dev');
+
+    askChange('9.9.9')->assertUnprocessable();
+    $id = askChange()->json('data.id');
+    askChange(OLDEST, action: 'rollback')->assertConflict();
+    claimAs('dev');
+    tellProgress('dev', $id, ['status' => 'done']);
+    $this->postJson("/api/v1/deployments/requests/{$id}/cancel")->assertConflict();
+
+    expect(array_column($audits->getArrayCopy(), 'action'))->toBe(['request']);
+});
+
 it('never runs late what nobody picked up in time', function () {
     reportEnvironment('dev');
     $id = askChange()->json('data.id');

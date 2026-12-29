@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Maya\Messaging\Publishers\AuditPublisher;
+use Maya\Messaging\Support\MessagingConfig;
 
 /**
  * Cambios de versión pedidos desde el panel. Aquí solo se apuntan: los recoge y los ejecuta el agente del servidor de
@@ -36,6 +38,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
         private DeploymentRequestRepositoryInterface $requests,
         private DeploymentRepositoryInterface $deployments,
         private DeploymentServiceInterface $panel,
+        private AuditPublisher $auditPublisher,
     ) {}
 
     public function request(string $service, string $environment, DeploymentAction $action, string $version, ?string $tag, string $userId): DeploymentRequest
@@ -62,7 +65,7 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 $this->checkTag($target, $tag);
             }
 
-            return $this->requests->create([
+            $request = $this->requests->create([
                 'service' => $service,
                 'environment' => $environment,
                 'action' => $action,
@@ -74,23 +77,57 @@ class DeploymentRequestService implements DeploymentRequestServiceInterface
                 'requested_by' => $userId,
                 'requested_by_name' => User::query()->whereKey($userId)->value('name'),
             ]);
+            $this->auditAfterCommit($request, 'request', $userId, null, $request->only([
+                'service', 'environment', 'action', 'version', 'tag', 'from_version', 'rehearsal',
+            ]));
+
+            return $request;
         });
     }
 
-    public function cancel(int $id): DeploymentRequest
+    public function cancel(int $id, string $userId): DeploymentRequest
     {
-        return DB::transaction(function () use ($id): DeploymentRequest {
+        return DB::transaction(function () use ($id, $userId): DeploymentRequest {
             $request = $this->requests->findForUpdate($id) ?? abort(404);
             if (! $request->status->isOpen()) {
                 $this->conflict('finished');
             }
+            // Ya lo había pedido alguien, y es quien consta.
+            if ($request->cancel_requested_at !== null) {
+                return $request;
+            }
 
-            $request->update($request->status === DeploymentRequestStatus::Pending
-                ? ['status' => DeploymentRequestStatus::Cancelled, 'finished_at' => now()]
-                : ['cancel_requested_at' => $request->cancel_requested_at ?? now()]);
+            $status = $request->status;
+            $request->update([
+                'cancelled_by' => $userId,
+                ...($status === DeploymentRequestStatus::Pending
+                    ? ['status' => DeploymentRequestStatus::Cancelled, 'finished_at' => now()]
+                    : ['cancel_requested_at' => now()]),
+            ]);
+            $this->auditAfterCommit($request, 'cancel', $userId, ['status' => $status], [
+                'status' => $request->status,
+                'cancel_requested' => $request->cancel_requested_at !== null,
+            ]);
 
             return $request;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $previous
+     * @param  array<string, mixed>  $new
+     */
+    private function auditAfterCommit(DeploymentRequest $request, string $action, string $userId, ?array $previous, array $new): void
+    {
+        DB::afterCommit(fn () => $this->auditPublisher->publish(
+            applicationSlug: MessagingConfig::appSlug(),
+            entityType: 'deployment_request',
+            entityId: (string) $request->id,
+            action: $action,
+            userId: $userId,
+            previousValue: $previous,
+            newValue: $new,
+        ));
     }
 
     public function find(int $id): DeploymentRequest

@@ -9,7 +9,7 @@ use App\Enums\DeploymentRequestStatus;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Model;
 
-/** Un cambio de versión pedido desde el panel. Quién lo pidió queda siempre guardado. */
+/** Un cambio de versión pedido desde el panel. Quién lo pidió, y quién lo anuló, quedan siempre guardados. */
 #[Guarded(['id'])]
 class DeploymentRequest extends Model
 {

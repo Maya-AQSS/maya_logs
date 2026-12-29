@@ -17,8 +17,8 @@ interface DeploymentRequestServiceInterface
      */
     public function request(string $service, string $environment, DeploymentAction $action, string $version, ?string $tag, string $userId): DeploymentRequest;
 
-    /** Anula la que nadie ha recogido o avisa al agente de la que está en marcha. */
-    public function cancel(int $id): DeploymentRequest;
+    /** Anula la que nadie ha recogido o avisa al agente de la que está en marcha. Queda quién lo pidió. */
+    public function cancel(int $id, string $userId): DeploymentRequest;
 
     /** Con su registro. */
     public function find(int $id): DeploymentRequest;
