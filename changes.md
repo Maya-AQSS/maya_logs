@@ -165,3 +165,12 @@ Los refactors que preservan comportamiento NO se registran aquí.
   - Crear o editar más de 20 comentarios por minuto y persona da 429.
   - `GET /archived-logs/{id}/comments` y `GET /error-codes/{id}/comments` dan 500 si no pueden leer los comentarios (antes,
     200 con el JSON a medias).
+  - `line` de un código de error admite hasta 2147483647 (antes, un 500 con más).
+  - `POST /deployments/{service}/requests` pide los dos permisos, promover y volver atrás, si no consta qué versión corre.
+  - `PATCH /deployments/requests/{id}` admite que el agente siga con un cambio dado por fallido por su silencio (antes, 409),
+    salvo que se haya pedido otro.
+  - `GET /health` mira también Redis y las vistas de otras apps, y ni este ni `/health/ready` enseñan el detalle de un fallo:
+    va al registro.
+  - Las respuestas con sesión llevan `Cache-Control: no-store`.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: ninguna pantalla usaba los metadatos del listado. El resto son códigos que el frontend ya trata.
