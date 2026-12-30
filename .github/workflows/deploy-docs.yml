@@ -2,6 +2,7 @@ name: Deploy VitePress to GitHub Pages
 
 on:
   push:
+    branches: [main]   # GitHub Pages solo admite main
     paths:
       - 'docs/**'
   workflow_dispatch:
