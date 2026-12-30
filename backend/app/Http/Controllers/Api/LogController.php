@@ -11,6 +11,7 @@ use App\Http\Resources\LogResource;
 use App\Http\Resources\ResolveLogResultResource;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use App\Services\Contracts\LogServiceInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Maya\Auth\Support\JwtSubject;
@@ -82,6 +83,8 @@ class LogController extends Controller
                     'message' => __('logs.not_authorized'),
                 ],
             ], 403);
+        } catch (ModelNotFoundException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 
@@ -116,9 +119,10 @@ class LogController extends Controller
 
     public function stream(): StreamedResponse
     {
-        return response()->stream(function (): void {
-            $payload = $this->logService->streamPayload(10);
+        // Antes de abrir el stream: si la consulta falla, el cliente tiene que recibir un 500.
+        $payload = $this->logService->streamPayload(10);
 
+        return response()->stream(function () use ($payload): void {
             echo "event: logs\n";
             echo 'data: '.json_encode(
                 $payload,

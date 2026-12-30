@@ -9,8 +9,11 @@ use App\Models\ArchivedLog;
 use App\Models\Comment;
 use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\CommentContentSanitizerInterface;
 use App\Services\Contracts\CommentServiceInterface;
+use Illuminate\Support\LazyCollection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -19,6 +22,8 @@ use Throwable;
 
 final class CommentService implements CommentServiceInterface
 {
+    use PublishesReadFailures;
+
     private const CODE_NOT_FOUND = 'LAR-LOG-014';
 
     private const CODE_CREATE_FAILED = 'LAR-LOG-015';
@@ -43,25 +48,16 @@ final class CommentService implements CommentServiceInterface
         try {
             return CommentDto::fromModel($this->commentRepository->findOrFail($id));
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                self::CODE_NOT_FOUND,
-                ['comment_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, self::CODE_NOT_FOUND, ['comment_id' => $id]);
             throw $e;
         }
     }
 
-    public function listForCommentable(string $commentableType, int $commentableId): array
+    public function listForCommentable(string $commentableType, int $commentableId): LazyCollection
     {
-        $comments = $this->commentRepository->listForCommentable($commentableType, $commentableId);
-
-        return $comments
-            ->map(static fn (Comment $c): CommentDto => CommentDto::fromModel($c))
-            ->values()
-            ->all();
+        return $this->commentRepository
+            ->listForCommentable($commentableType, $commentableId)
+            ->map(static fn (Comment $c): CommentDto => CommentDto::fromModel($c));
     }
 
     public function createForCommentable(string $commentableType, int $commentableId, string $userId, string $rawContent): CommentDto
@@ -107,23 +103,22 @@ final class CommentService implements CommentServiceInterface
             return;
         }
 
-        $data = $this->archivedLogRepository->findOwnerNotificationData($commentableId);
-        if ($data === null) {
-            return;
-        }
-
-        $ownerId = $data['owner_id'];
-
-        if ($ownerId === null || $ownerId === $commentAuthorId) {
-            return;
-        }
+        $ownerId = null;
 
         try {
+            $data = $this->archivedLogRepository->findOwnerNotificationData($commentableId);
+            $ownerId = $data['owner_id'] ?? null;
+
+            if ($ownerId === null || $ownerId === $commentAuthorId) {
+                return;
+            }
+
             $this->notificationPublisher->send(
                 type: 'log.comment_added',
                 recipientId: $ownerId,
                 title: 'Nuevo comentario en tu log',
-                body: sprintf('Se ha añadido un comentario en el log "%s"', $data['message']),
+                // Para reconocerlo: el mensaje entero puede llevar datos que no hacen falta en otra app.
+                body: sprintf('Se ha añadido un comentario en el log "%s"', Str::limit($data['message'], 100)),
                 channels: ['app'],
                 metadata: ['log_id' => $data['id']],
                 titleKey: 'notifications.log.comment_added.title',

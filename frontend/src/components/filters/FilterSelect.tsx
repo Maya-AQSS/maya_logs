@@ -5,10 +5,10 @@ import { filterLabelClass } from './fieldStyles';
 /**
  * Diferencias del `<select>` de filtros respecto al `Select` compartido
  * (`fieldSize="comfortable"`): flecha propia (▾) en lugar de la nativa,
- * esquinas `rounded-lg`, sombra, fondo dark de tarjeta y focus ring Odoo.
+ * fondo dark de tarjeta y anillo de foco de marca.
  */
 const selectClass =
-  'appearance-none rounded-lg pr-10 shadow-sm dark:bg-ui-dark-card focus:border-odoo-purple dark:focus:border-odoo-dark-purple focus:outline-none focus:ring-2 focus:ring-odoo-purple/20 dark:focus:ring-odoo-dark-purple/20';
+  'appearance-none pr-10 dark:bg-ui-dark-card focus:border-odoo-purple dark:focus:border-odoo-dark-purple focus:outline-none focus:ring-2 focus:ring-odoo-purple/20 dark:focus:ring-odoo-dark-purple/20';
 
 type FilterSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label?: string;

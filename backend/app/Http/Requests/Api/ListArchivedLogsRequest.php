@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api;
 
+use App\Http\Requests\Api\Concerns\NormalizesDateRange;
 use Illuminate\Foundation\Http\FormRequest;
-use Maya\Http\Filters\DateRangeFilter;
 
 class ListArchivedLogsRequest extends FormRequest
 {
+    use NormalizesDateRange;
+
     public function authorize(): bool
     {
         // Auth delegada al middleware JWT de la ruta /api/v1.
@@ -18,7 +20,8 @@ class ListArchivedLogsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'severity' => ['nullable'], // string CSV o array — se normaliza en el controller
+            'severity' => ['nullable'], // string CSV o array — se normaliza en getParsedSeverity()
+            'severity.*' => ['nullable', 'string'],
             'application_id' => ['nullable', 'integer', 'min:1'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
@@ -26,21 +29,6 @@ class ListArchivedLogsRequest extends FormRequest
             'sort_dir' => ['nullable', 'string', 'in:asc,desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
-    }
-
-    protected function passedValidation(): void
-    {
-        [$from, $to] = DateRangeFilter::normalize(
-            $this->input('date_from'),
-            $this->input('date_to'),
-            'date_from',
-            'date_to',
-        );
-
-        $this->merge(array_filter([
-            'date_from' => $from,
-            'date_to' => $to,
-        ], fn ($v) => $v !== null));
     }
 
     /**
@@ -80,16 +68,12 @@ class ListArchivedLogsRequest extends FormRequest
 
     public function getDateFrom(): ?string
     {
-        $value = $this->validated('date_from');
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return $this->dateRangeLimit('date_from');
     }
 
     public function getDateTo(): ?string
     {
-        $value = $this->validated('date_to');
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return $this->dateRangeLimit('date_to');
     }
 
     public function getSortBy(): ?string

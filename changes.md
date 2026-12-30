@@ -132,3 +132,45 @@ Los refactors que preservan comportamiento NO se registran aquí.
 - **Impacto en cliente**: positivo — formato de fecha coherente con el locale
   seleccionado sin necesidad de re-render adicional.
 - **Decidido por**: agente V2 dedup/seguridad (fase logs).
+
+## [LARAVEL-13] Respuestas que cambian al corregir la revisión de la rama
+
+- **Fecha**: 2026-12-28
+- **Severidad**: INFO
+- **Qué cambió**:
+  - `POST /logs/{id}/archive` de un log que no existe da 404 (antes, 500).
+  - `PATCH /archived-logs/{id}`: `url_tutorial` admite 500 caracteres, los de la columna (antes, hasta 2048 y un 500).
+  - `GET /archived-logs` con `severity` anidada da 422 (antes, 500).
+  - Los códigos de error admiten 255 caracteres en código y nombre, también en el filtro `error_code` de `/logs`.
+  - `date_to` sin hora incluye el día entero en `/logs` y `/archived-logs`.
+  - `/logs?sort_by=severity` ordena por gravedad, no por orden alfabético.
+  - Editar o borrar un comentario de un archivado borrado da 404, igual que leerlo.
+  - `GET /logs/stream` da 500 si no puede leer los logs (antes, 200 sin datos).
+  - `errors_since_deploy` es `null` si el servicio no es una aplicación registrada (antes, 0).
+  - Si no se pueden leer los permisos, las acciones responden 503 (antes, 403). Solo desde la 0.24 de los paquetes.
+  - Un `Accept-Language` en valenciano (`ca`) recibe los mensajes en valenciano (antes, en castellano).
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: el frontend ya trata estos códigos; sus formularios usan los mismos límites.
+
+## [LARAVEL-13] Respuestas que cambian al corregir la auditoría de seguridad
+
+- **Fecha**: 2026-12-29
+- **Severidad**: LOW
+- **Qué cambió**:
+  - `GET /logs` y `GET /archived-logs` ya no llevan `metadata` ni `metadata_formatted`: solo el detalle.
+  - Un log guarda como mucho 64 KB de mensaje y 64 KB de `metadata`; lo que pasa se recorta y se marca. Una `metadata`
+    demasiado grande o con más de 31 niveles se guarda como texto en `metadata.value`.
+  - Un comentario con etiquetas admite 100 KB, sin contar las imágenes incrustadas, y da 422 si pasa o si sanearlo costaría
+    demasiado. El texto sin etiquetas sigue llegando a 10 MB.
+  - Crear o editar más de 20 comentarios por minuto y persona da 429.
+  - `GET /archived-logs/{id}/comments` y `GET /error-codes/{id}/comments` dan 500 si no pueden leer los comentarios (antes,
+    200 con el JSON a medias).
+  - `line` de un código de error admite hasta 2147483647 (antes, un 500 con más).
+  - `POST /deployments/{service}/requests` pide los dos permisos, promover y volver atrás, si no consta qué versión corre.
+  - `PATCH /deployments/requests/{id}` admite que el agente siga con un cambio dado por fallido por su silencio (antes, 409),
+    salvo que se haya pedido otro.
+  - `GET /health` mira también Redis y las vistas de otras apps, y ni este ni `/health/ready` enseñan el detalle de un fallo:
+    va al registro.
+  - Las respuestas con sesión llevan `Cache-Control: no-store`.
+- **Endpoint(s) afectado(s)**: los citados, bajo `/api/v1`.
+- **Impacto en cliente**: ninguna pantalla usaba los metadatos del listado. El resto son códigos que el frontend ya trata.

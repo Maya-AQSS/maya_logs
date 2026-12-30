@@ -473,6 +473,12 @@ return [
         'name' => 'Audit event publish failed',
         'description' => 'AuditPublisher no pudo enviar a maya.audit (p. ej. tras marcar resuelto u otro CRUD); RetryAmqpPublishJob puede recuperarlo.',
     ],
+    [
+        'application' => 'maya-logs',
+        'code' => 'LAR-LOG-021',
+        'name' => 'Record read failed',
+        'description' => 'Avería al leer un log, un archivado, un código de error o un comentario por id. Un id que no existe usa LAR-LOG-004, 010, 014 o 019.',
+    ],
     // Telemetría maya_authorization → maya.logs (app slug maya-authorization)
     [
         'application' => 'maya-authorization',

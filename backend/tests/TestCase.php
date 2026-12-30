@@ -2,48 +2,50 @@
 
 namespace Tests;
 
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * La comprobación va aquí y no en setUp(): RefreshDatabase, que borra la base entera, se ejecuta
+     * dentro de parent::setUp().
+     */
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+        $this->assertTestingDatabaseIsIsolated();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertTestingDatabaseIsIsolated();
         // Vite no compila assets en CI. withoutVite() reemplaza @vite() con
         // un stub para que los Feature tests que renderizan vistas no fallen.
         $this->withoutVite();
         // CSRF está cubierto por los tests de Dusk. Los feature tests verifican
         // lógica de negocio, no tokens de formulario.
-        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $this->withoutMiddleware(PreventRequestForgery::class);
     }
 
     /**
-     * Evita que la suite escriba en log_mgmt_db_* cuando el entorno del contenedor
-     * pisa phpunit.xml (compose inyecta DB_CONNECTION=pgsql).
+     * Con la configuración en caché no cuentan ni tests/bootstrap.php ni phpunit.xml: la suite
+     * recibiría la base de desarrollo, y con otro APP_ENV. Por eso se mira la conexión y no el entorno.
      */
     protected function assertTestingDatabaseIsIsolated(): void
     {
-        if (! $this->app->environment('testing')) {
-            return;
-        }
+        $connection = DB::connection();
+        $database = $connection->getDatabaseName();
 
-        $connection = (string) config('database.default');
-        $database = config("database.connections.{$connection}.database");
-
-        if ($connection === 'sqlite' && $database === ':memory:') {
-            return;
-        }
-
-        if ($database === 'testing' || (is_string($database) && str_ends_with($database, '_test'))) {
+        if ($database === ':memory:' || $database === 'testing' || str_ends_with($database, '_test')) {
             return;
         }
 
         $this->fail(sprintf(
-            'Los tests no deben usar la BD de desarrollo [%s/%s]. Ejecuta `make test` o revisa phpunit.xml (force="true" en DB_*).',
-            $connection,
-            (string) $database
+            'Los tests no deben usar la BD de desarrollo [%s/%s]. Ejecuta `php artisan config:clear` y `make test`, o `pest -c phpunit-pgsql.xml`.',
+            $connection->getName(),
+            $database
         ));
     }
 }

@@ -34,7 +34,8 @@ export type Log = {
   id: number;
   severity: LogSeverity | string;
   message: string;
-  metadata: Record<string, unknown> | null;
+  /** Solo en el detalle: los listados no la traen. */
+  metadata?: Record<string, unknown> | null;
   resolved: boolean;
   file: string | null;
   line: number | null;
@@ -48,8 +49,10 @@ export type ArchivedLog = {
   id: number;
   severity: LogSeverity | string;
   message: string;
-  metadata: Record<string, unknown> | null;
-  metadata_formatted: string | null;
+  /** Solo en el detalle: los listados no la traen. */
+  metadata?: Record<string, unknown> | null;
+  /** Solo en el detalle, como `metadata`. */
+  metadata_formatted?: string | null;
   description: string | null;
   url_tutorial: string | null;
   original_created_at: string | null;

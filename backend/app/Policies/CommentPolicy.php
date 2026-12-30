@@ -8,6 +8,7 @@ use App\Dtos\CommentDto;
 use App\Models\ArchivedLog;
 use App\Models\ErrorCode;
 use App\Models\User;
+use App\Policies\Concerns\ResolvesJwtContext;
 use Illuminate\Http\Request;
 use Maya\Profile\Services\Contracts\UserProfileServiceInterface;
 
@@ -21,6 +22,8 @@ use Maya\Profile\Services\Contracts\UserProfileServiceInterface;
  */
 class CommentPolicy
 {
+    use ResolvesJwtContext;
+
     public const ARCHIVED_LOG_COMMENT_DELETE = 'archived-logs.comment.delete';
 
     public const ERROR_CODE_COMMENT_DELETE = 'error-code.comment.delete';
@@ -56,15 +59,8 @@ class CommentPolicy
             return false;
         }
 
-        $jwtProfile = (array) $this->request->attributes->get('jwt_user', []);
-        $userId = (string) ($jwtProfile['id'] ?? '');
-        if ($userId === '') {
-            return false;
-        }
+        [$userId, $jwtProfile] = $this->jwtContext();
 
-        $profile = $this->profileService->getProfile($userId, $jwtProfile);
-        $permissions = $profile->extra['permissions'] ?? null;
-
-        return is_array($permissions) && in_array($slug, $permissions, true);
+        return $userId !== '' && in_array($slug, $this->permissionsFor($userId, $jwtProfile), true);
     }
 }

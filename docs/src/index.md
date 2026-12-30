@@ -4,7 +4,7 @@ layout: home
 hero:
   name: "Log Management Dashboard"
   text: "Panel de gestión de logs multi-aplicación"
-  tagline: Visualiza, filtra y archiva logs de error en tiempo real. Laravel 12 + Livewire 3 sobre PostgreSQL. Sin SPA. Sin login propio.
+  tagline: Visualiza, filtra y archiva logs de error en tiempo real. API Laravel 13 y SPA React 19 sobre PostgreSQL. Sin login propio.
   actions:
     - theme: brand
       text: Descripción del Proyecto
@@ -19,23 +19,23 @@ hero:
 features:
   - icon: ⚡
     title: Dashboard en Tiempo Real
-    details: Cards de resumen por tipo de error (Critical, High, Medium, Low, Others) actualizadas automáticamente mediante Server-Sent Events (SSE). El componente Livewire recibe el evento y re-renderiza sin recargar la página.
+    details: Cards de resumen por tipo de error (Critical, High, Medium, Low, Others) actualizadas automáticamente mediante Server-Sent Events (SSE). La SPA consulta el evento y se repinta sin recargar la página.
 
   - icon: 🔍
     title: Filtrado y Búsqueda Avanzada
-    details: Tabla paginada de logs con filtros por tipo, aplicación origen, rango de fechas y texto libre. Columnas ordenables. Filtros persistidos en URL (GET). Implementado en componente Livewire LogsTable.
+    details: Tabla paginada de logs con filtros por tipo, aplicación origen, rango de fechas y texto libre. Columnas ordenables. Filtros persistidos en URL (GET).
 
   - icon: 📦
     title: Archivado con Rich Text
-    details: Guarda logs en el histórico con descripción editable, URL Tutorial y hilo de comentarios. Editor TipTap 2 integrado con Livewire via Alpine.js bridge. Solo el autor puede editar sus propios comentarios.
+    details: Guarda logs en el histórico con descripción editable, URL Tutorial y hilo de comentarios. Editor TipTap 3. Solo el autor puede editar sus propios comentarios.
 
   - icon: 📚
     title: Catálogo de Códigos de Error
-    details: CRUD completo de error codes con clave compuesta (código + aplicación). Livewire ErrorCodesTable con búsqueda y filtros. Los comentarios del catálogo siguen la misma lógica que el histórico.
+    details: CRUD completo de error codes con clave compuesta (código + aplicación). Tabla con búsqueda y filtros. Los comentarios del catálogo siguen la misma lógica que el histórico.
 
   - icon: 🏗️
-    title: Stack Laravel + Livewire
-    details: Monolito SSR con Laravel 12, Livewire 3 y Alpine.js. Sin SPA independiente. Sin CORS. Sin build Vite separado. Componentes Livewire para UI dinámica y Blade components reutilizables para estructura.
+    title: Stack Laravel + React
+    details: API REST con Laravel 13 (PHP 8.4) y SPA con React 19, Vite y TypeScript, en imágenes separadas.
 
   - icon: 🔒
     title: Seguro por Diseño

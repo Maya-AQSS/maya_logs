@@ -145,6 +145,14 @@ it('counts the severe errors since the deployment, only in its own environment',
         ->assertJsonPath('data.0.environments.dev.errors_since_deploy', null);
 });
 
+it('does not claim zero errors for a service that is not a registered application', function () {
+    grantLogsPermission('deployments.index');
+    recordDeployment('prod', ['service' => 'keycloak', 'kind' => 'platform']);
+
+    $this->getJson('/api/v1/deployments')->assertOk()
+        ->assertJsonPath('data.0.environments.prod.errors_since_deploy', null);
+});
+
 it('returns the history, newest first', function () {
     grantLogsPermission('deployments.index');
     recordDeployment('prod');

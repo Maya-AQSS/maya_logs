@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\DeploymentStatus;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Model;
 
 /** Una versión publicada de un servicio: su etiqueta, su imagen y si está en la registry interna. */
+#[Guarded(['id'])]
 class DeploymentRelease extends Model
 {
-    protected $guarded = ['id'];
-
     protected function casts(): array
     {
         return [

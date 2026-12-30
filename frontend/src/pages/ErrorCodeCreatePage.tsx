@@ -73,7 +73,7 @@ export function ErrorCodeCreatePage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.errorCodeCreate}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div>
         <PageTitle
           title={t('errorCodes:createTitle')}
           onBack={() => goBack()}

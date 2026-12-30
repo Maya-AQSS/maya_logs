@@ -74,6 +74,8 @@ spec:
           export FDW_USER_PERMISSIONS_PASSWORD="{{ .Data.data.FDW_USER_PERMISSIONS_PASSWORD }}"
           export FDW_NOTIFICATION_RULES_PASSWORD="{{ .Data.data.FDW_NOTIFICATION_RULES_PASSWORD }}"
           export DB_PANEL_PASSWORD="{{ .Data.data.DB_PANEL_PASSWORD }}"
+          export DEPLOYMENTS_TOKEN_DEV="{{ .Data.data.DEPLOYMENTS_TOKEN_DEV }}"
+          export DEPLOYMENTS_TOKEN_PROD="{{ .Data.data.DEPLOYMENTS_TOKEN_PROD }}"
           {{- end -}}
     spec:
       restartPolicy: Never

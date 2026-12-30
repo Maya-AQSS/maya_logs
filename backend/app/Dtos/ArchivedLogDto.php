@@ -30,6 +30,7 @@ final readonly class ArchivedLogDto
         public bool $applicationLoaded,
         public bool $archivedByLoaded,
         public bool $errorCodeLoaded,
+        public bool $metadataLoaded,
     ) {}
 
     public static function fromModel(ArchivedLog $m): self
@@ -63,6 +64,7 @@ final readonly class ArchivedLogDto
             applicationLoaded: $applicationLoaded,
             archivedByLoaded: $archivedByLoaded,
             errorCodeLoaded: $errorCodeLoaded,
+            metadataLoaded: array_key_exists('metadata', $m->getAttributes()),
         );
     }
 }

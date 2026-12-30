@@ -16,11 +16,11 @@ class LogIngestionRepository implements LogIngestionRepositoryInterface
         return Application::query()->pluck('id', 'slug')->all();
     }
 
-    public function insertErrorCodeIfMissing(string $code, int $applicationId, ?string $file, ?int $line): void
+    public function errorCodeId(string $code, int $applicationId, ?string $file, ?int $line): int
     {
-        // INSERT ON CONFLICT DO NOTHING — atomic under concurrent workers.
-        // Using firstOrCreate for Eloquent atomicity with PostgreSQL's UPSERT semantics.
-        ErrorCode::query()->firstOrCreate(
+        // firstOrCreate se apoya en el índice único (code, application_id): si otro worker lo crea a
+        // la vez, devuelve el suyo.
+        return ErrorCode::query()->firstOrCreate(
             [
                 'code' => $code,
                 'application_id' => $applicationId,
@@ -30,18 +30,7 @@ class LogIngestionRepository implements LogIngestionRepositoryInterface
                 'file' => $file,
                 'line' => $line,
             ]
-        );
-    }
-
-    public function findErrorCodeId(string $code, int $applicationId): ?int
-    {
-        $errorCode = ErrorCode::query()
-            ->where('code', $code)
-            ->where('application_id', $applicationId)
-            ->select('id')
-            ->first();
-
-        return $errorCode?->id;
+        )->id;
     }
 
     public function insertLogs(array $rows): void

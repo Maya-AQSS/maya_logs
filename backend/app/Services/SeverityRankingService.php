@@ -14,7 +14,7 @@ use App\Models\ArchivedLog;
  *
  * Esta clase mantiene SOLO la regla de dominio pura (la jerarquía y la validación
  * de dirección). La construcción del fragmento SQL (CASE/ORDER BY) vive en la capa
- * Eloquent — {@see ArchivedLog::scopeOrderBySeverityRank()}.
+ * Eloquent — {@see ArchivedLog::orderBySeverityRank()}.
  */
 final class SeverityRankingService
 {

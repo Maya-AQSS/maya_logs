@@ -21,12 +21,12 @@ class StoreErrorCodeRequest extends FormRequest
             'code' => [
                 'required',
                 'string',
-                'max:50',
+                'max:255',
                 Rule::unique('error_codes')->where('application_id', $this->input('application_id')),
             ],
-            'name' => ['required', 'string', 'max:200'],
+            'name' => ['required', 'string', 'max:255'],
             'file' => ['nullable', 'string', 'max:255'],
-            'line' => ['nullable', 'integer', 'min:1'],
+            'line' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'description' => ['nullable', 'string', 'max:5000'],
         ];
     }
@@ -45,6 +45,7 @@ class StoreErrorCodeRequest extends FormRequest
             'file.max' => __('error_codes.validation.file_max'),
             'line.integer' => __('error_codes.validation.line_integer'),
             'line.min' => __('error_codes.validation.line_min'),
+            'line.max' => __('error_codes.validation.line_max'),
         ];
     }
 }

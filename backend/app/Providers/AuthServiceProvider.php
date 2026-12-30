@@ -24,12 +24,4 @@ class AuthServiceProvider extends ServiceProvider
         DeploymentRequest::class => DeploymentRequestPolicy::class,
         ErrorCode::class => ErrorCodePolicy::class,
     ];
-
-    /**
-     * Bootstrap services.
-     */
-    public function boot(): void
-    {
-        $this->registerPolicies();
-    }
 }

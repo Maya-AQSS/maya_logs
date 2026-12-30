@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\LogMetadata;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +14,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[Fillable([
+    'application_id',
+    'archived_by_id',
+    'error_code_id',
+    'severity',
+    'message',
+    'metadata',
+    'description',
+    'url_tutorial',
+    'original_created_at',
+    'archived_at',
+])]
 class ArchivedLog extends Model
 {
     use HasFactory, SoftDeletes;
@@ -31,23 +46,10 @@ class ArchivedLog extends Model
         });
     }
 
-    protected $fillable = [
-        'application_id',
-        'archived_by_id',
-        'error_code_id',
-        'severity',
-        'message',
-        'metadata',
-        'description',
-        'url_tutorial',
-        'original_created_at',
-        'archived_at',
-    ];
-
     protected function casts(): array
     {
         return [
-            'metadata' => 'array',
+            'metadata' => LogMetadata::class,
             'original_created_at' => 'datetime',
             'archived_at' => 'datetime',
             'deleted_at' => 'datetime',
@@ -81,7 +83,8 @@ class ArchivedLog extends Model
      * @param  Builder<ArchivedLog>  $query
      * @return Builder<ArchivedLog>
      */
-    public function scopeWithStandardRelations(Builder $query): Builder
+    #[Scope]
+    protected function withStandardRelations(Builder $query): Builder
     {
         return $query->with(['application', 'archivedBy', 'errorCode'])->withCount('comments');
     }
@@ -97,7 +100,8 @@ class ArchivedLog extends Model
      * @param  string  $direction  'asc' o 'desc' (aplica al rango de severidad)
      * @return Builder<ArchivedLog>
      */
-    public function scopeOrderBySeverityRank(Builder $query, array $severityHierarchy, string $direction): Builder
+    #[Scope]
+    protected function orderBySeverityRank(Builder $query, array $severityHierarchy, string $direction): Builder
     {
         $dir = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
 

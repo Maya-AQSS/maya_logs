@@ -340,8 +340,8 @@ export function ArchivedLogsPage() {
 
   return (
     <PermissionGate permission={LOGS_PERMISSIONS.archivedLogsIndex}>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
-        <PageTitle title={t('nav.dashboard')} />
+      <div>
+        <PageTitle title={t('title')} />
 
         {archivedLogsQuery.isError && errorMessage && (
           <Alert tone="danger" className="mt-4">

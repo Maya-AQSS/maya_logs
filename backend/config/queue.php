@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'default' => env('QUEUE_CONNECTION', 'rabbitmq'),
+    'default' => env('QUEUE_CONNECTION', 'redis'),
 
     /*
     |--------------------------------------------------------------------------
@@ -71,27 +71,6 @@ return [
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
             'block_for' => null,
             'after_commit' => false,
-        ],
-
-        'rabbitmq' => [
-            'driver'     => 'rabbitmq',
-            'queue'      => env('RABBITMQ_QUEUE', 'default'),
-            'connection' => PhpAmqpLib\Connection\AMQPLazyConnection::class,
-            'hosts' => [
-                [
-                    'host'     => env('RABBITMQ_HOST', 'maya_rabbitmq'),
-                    'port'     => (int) env('RABBITMQ_PORT', 5672),
-                    'user'     => env('RABBITMQ_USER', 'admin'),
-                    'password' => env('RABBITMQ_PASSWORD', 'admin'),
-                    'vhost'    => env('RABBITMQ_VHOST', '/'),
-                ],
-            ],
-            'options' => [
-                'queue' => [
-                    'job' => VladimirYuldashev\LaravelQueueRabbitMQ\Queue\Jobs\RabbitMQJob::class,
-                ],
-            ],
-            'worker' => env('RABBITMQ_WORKER', 'default'),
         ],
 
         'deferred' => [

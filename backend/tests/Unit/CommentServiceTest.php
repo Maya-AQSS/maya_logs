@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\ArchivedLog;
 use App\Models\Comment;
 use App\Models\ErrorCode;
 use App\Models\User;
@@ -9,13 +10,12 @@ use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
 use App\Repositories\Contracts\CommentRepositoryInterface;
 use App\Services\CommentService;
 use App\Services\Contracts\CommentContentSanitizerInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Maya\Messaging\Publishers\LogPublisher;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
-use Mews\Purifier\Facades\Purifier;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -104,9 +104,9 @@ it('listForCommentable returns array of CommentDtos', function () {
         ->shouldReceive('listForCommentable')
         ->with(ErrorCode::class, $commentable->id)
         ->once()
-        ->andReturn(new Collection([$c1, $c2]));
+        ->andReturn(LazyCollection::make([$c1, $c2]));
 
-    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id);
+    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id)->all();
 
     expect($result)->toHaveCount(2)
         ->and($result[0]->content)->toBe('<p>First</p>')
@@ -121,9 +121,9 @@ it('listForCommentable returns empty array when no comments', function () {
         ->shouldReceive('listForCommentable')
         ->with(ErrorCode::class, $commentable->id)
         ->once()
-        ->andReturn(new Collection([]));
+        ->andReturn(LazyCollection::empty());
 
-    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id);
+    $result = $this->service->listForCommentable(ErrorCode::class, $commentable->id)->all();
 
     expect($result)->toBeEmpty();
 });
@@ -142,11 +142,6 @@ it('createForCommentable sanitizes content and delegates to repository', functio
     $storedComment = makeCommentModel($userId, '<p>Valid content</p>');
     $storedComment->setRelation('user', $user);
 
-    Purifier::shouldReceive('clean')
-        ->with('<p>Valid content</p>', 'rich_comment')
-        ->once()
-        ->andReturn('<p>Valid content</p>');
-
     $this->mockRepo
         ->shouldReceive('createForCommentable')
         ->with(ErrorCode::class, $commentable->id, $userId, '<p>Valid content</p>')
@@ -162,9 +157,6 @@ it('createForCommentable throws ValidationException when content is blank after 
     $commentable = new ErrorCode;
     $commentable->id = 1;
 
-    Purifier::shouldReceive('clean')
-        ->andReturn('<p>   </p>');
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', '<p>   </p>'))
@@ -176,9 +168,6 @@ it('createForCommentable throws ValidationException when content exceeds 10MB', 
     $commentable->id = 1;
 
     $bigContent = '<p>'.str_repeat('a', 10 * 1024 * 1024 + 1).'</p>';
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($bigContent);
 
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
@@ -192,9 +181,6 @@ it('createForCommentable throws ValidationException for invalid base64 image', f
 
     $html = '<img src="data:image/png;base64,!!!invalid!!!">';
 
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', $html))
@@ -205,12 +191,9 @@ it('createForCommentable throws ValidationException for embedded image exceeding
     $commentable = new ErrorCode;
     $commentable->id = 1;
 
-    $largeImage = str_repeat("\x89PNG", 600_000); // >2MB
+    $largeImage = "\x89PNG\r\n\x1A\n".str_repeat('a', 2 * 1024 * 1024);
     $encoded = base64_encode($largeImage);
     $html = '<img src="data:image/png;base64,'.$encoded.'">';
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
 
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
@@ -226,9 +209,6 @@ it('createForCommentable throws ValidationException for disallowed image magic b
     $encoded = base64_encode($bmpData);
     $html = '<img src="data:image/png;base64,'.$encoded.'">';
 
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
-
     $this->mockRepo->shouldNotReceive('createForCommentable');
 
     expect(fn () => $this->service->createForCommentable(ErrorCode::class, $commentable->id, 'user-1', $html))
@@ -240,9 +220,9 @@ it('createForCommentable passes for content with only an img tag', function () {
     $commentable->id = 1;
     $userId = 'user-1';
 
-    $pngData = "\x89PNG".str_repeat("\x00", 20);
+    $pngData = "\x89PNG\r\n\x1A\n".str_repeat("\x00", 20);
     $encoded = base64_encode($pngData);
-    $html = '<img src="data:image/png;base64,'.$encoded.'">';
+    $html = '<img src="data:image/png;base64,'.$encoded.'" alt="foto">';
 
     $user = new User;
     $user->id = $userId;
@@ -250,9 +230,6 @@ it('createForCommentable passes for content with only an img tag', function () {
 
     $stored = makeCommentModel($userId, $html);
     $stored->setRelation('user', $user);
-
-    Purifier::shouldReceive('clean')
-        ->andReturn($html);
 
     $this->mockRepo
         ->shouldReceive('createForCommentable')
@@ -278,11 +255,6 @@ it('updateContent sanitizes and delegates to repository', function () {
     $updated = makeCommentModel($userId, '<p>New content</p>');
     $updated->setRelation('user', $user);
 
-    Purifier::shouldReceive('clean')
-        ->with('<p>New content</p>', 'rich_comment')
-        ->once()
-        ->andReturn('<p>New content</p>');
-
     $this->mockRepo
         ->shouldReceive('updateContent')
         ->with($comment->id, '<p>New content</p>')
@@ -296,9 +268,6 @@ it('updateContent sanitizes and delegates to repository', function () {
 
 it('updateContent throws ValidationException when new content is blank', function () {
     $comment = makeCommentModel('user-1', '<p>Old content</p>');
-
-    Purifier::shouldReceive('clean')
-        ->andReturn('');
 
     $this->mockRepo->shouldNotReceive('updateContent');
 
@@ -320,4 +289,22 @@ it('delete delegates to repository', function () {
 
     // If no exception, the delete was called
     expect(true)->toBeTrue();
+});
+
+it('un fallo al preparar el aviso al dueño no impide crear el comentario', function () {
+    $comment = makeCommentModel('autora', '<p>hola</p>');
+    $this->mockRepo->shouldReceive('createForCommentable')->once()->andReturn($comment);
+    $archivedLogs = Mockery::mock(ArchivedLogRepositoryInterface::class);
+    $archivedLogs->shouldReceive('findOwnerNotificationData')->once()->andThrow(new RuntimeException('bd: conexión perdida'));
+    $logs = Mockery::mock(LogPublisher::class);
+    $logs->shouldReceive('publish')->once();
+    $service = new CommentService(
+        $this->mockRepo,
+        new ResilientLogPublisher($logs),
+        app(CommentContentSanitizerInterface::class),
+        Mockery::mock(NotificationPublisher::class),
+        $archivedLogs,
+    );
+
+    expect($service->createForCommentable(ArchivedLog::class, 1, 'autora', '<p>hola</p>')->content)->toBe('<p>hola</p>');
 });

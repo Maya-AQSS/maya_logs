@@ -112,7 +112,7 @@ function RequestLog({ request }: { request: DeploymentRequest }) {
   if (query.isError) return <Alert tone="danger">{query.error.message}</Alert>;
 
   return (
-    <pre className="m-0 max-h-96 overflow-auto rounded-md bg-ui-sidebar p-3 font-mono text-xs whitespace-pre-wrap break-words text-text-inverse">
+    <pre className="m-0 max-h-96 overflow-auto rounded-md bg-ui-dark-bg p-3 font-mono text-xs whitespace-pre-wrap break-words text-text-inverse">
       {query.isLoading ? t('loading') : query.data?.log || t('request.noLog')}
     </pre>
   );

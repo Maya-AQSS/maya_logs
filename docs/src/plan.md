@@ -105,8 +105,8 @@ Plan: Unificación exhaustiva de diseño — log-management-dashboard
  Problema: Contenedor y textos en slate-*, bg-white, rounded-xl.
 
  Cambios:
- - Contenedor <details>: rounded-xl border border-slate-300 bg-white → rounded-lg border border-ui-border bg-ui-card dark:border-ui-dark-border dark:bg-ui-dark-card
- - <summary> label text: text-slate-700 dark:text-slate-200 → estándar
+ - Contenedor `<details>`: rounded-xl border border-slate-300 bg-white → rounded-lg border border-ui-border bg-ui-card dark:border-ui-dark-border dark:bg-ui-dark-card
+ - `<summary>` label text: text-slate-700 dark:text-slate-200 → estándar
  - Checkbox labels: text-slate-700 dark:text-slate-200 → estándar
 
  ---
@@ -136,21 +136,21 @@ Plan: Unificación exhaustiva de diseño — log-management-dashboard
  resources/views/dashboard.blade.php
 
  Cambios:
- - <h1>: text-slate-900 dark:text-slate-50 → text-text-primary dark:text-text-dark-primary
- - <p> subtítulo: text-slate-600 dark:text-slate-400 → estándar
+ - `<h1>`: text-slate-900 dark:text-slate-50 → text-text-primary dark:text-text-dark-primary
+ - `<p>` subtítulo: text-slate-600 dark:text-slate-400 → estándar
  - Sección "By application":
    - rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50/90 via-white to-[#faf8fc] → rounded-lg border border-ui-border bg-ui-card dark:border-ui-dark-border
  dark:bg-ui-dark-card
    - dark:border-slate-700 dark:from-slate-900/80 dark:via-slate-950 dark:to-slate-900/60 → reemplazado por arriba
-   - <h2>: text-slate-900 dark:text-slate-100 → estándar
-   - <p> hint: text-slate-600 dark:text-slate-400 → estándar
+   - `<h2>`: text-slate-900 dark:text-slate-100 → estándar
+   - `<p>` hint: text-slate-600 dark:text-slate-400 → estándar
 
  ---
  resources/views/logs/index.blade.php
 
  Cambios:
- - <h1> si usa text-slate-900 → estándar
- - <p> si usa text-slate-600 → estándar
+ - `<h1>` si usa text-slate-900 → estándar
+ - `<p>` si usa text-slate-600 → estándar
 
  ---
  resources/views/logs/show.blade.php
@@ -158,14 +158,14 @@ Plan: Unificación exhaustiva de diseño — log-management-dashboard
  Cambios:
  - Botón back amber bg-[#f7a736] → patrón secondary de la tabla estándar (inline-flex items-center rounded-lg border border-ui-border bg-ui-card px-4 py-2 text-sm font-semibold
  text-text-primary shadow-card hover:bg-ui-body dark:...)
- - <h1> page title: estándar
+ - `<h1>` page title: estándar
  - Botones de acción secundarios (cancelar): estándar
 
  ---
  resources/views/error-codes/index.blade.php
 
  Cambios:
- - <h1> si usa text-slate-900 → estándar
+ - `<h1>` si usa text-slate-900 → estándar
  - Cualquier border-slate-* o bg-slate-* → estándar
 
  ---
@@ -187,7 +187,7 @@ Plan: Unificación exhaustiva de diseño — log-management-dashboard
  → rounded-lg border border-ui-border bg-ui-body p-4 dark:border-ui-dark-border dark:bg-ui-dark-card
  2. Label "Buscar" (línea 6): text-slate-700 dark:text-slate-200 → estándar secondary
  3. Input búsqueda (línea 9): rounded-xl → rounded-lg
- 4. <summary> resolved group (línea 53): text-slate-700 dark:text-slate-200 → estándar secondary
+ 4. `<summary>` resolved group (línea 53): text-slate-700 dark:text-slate-200 → estándar secondary
  5. Radio labels (líneas 59, 69, 79): text-slate-700 dark:text-slate-200 → estándar secondary
  6. Botón Reset (línea 106-109):
  border border-slate-300 bg-white px-4 py-2 text-base font-semibold text-slate-800 hover:bg-slate-50
@@ -245,8 +245,8 @@ Plan: Unificación exhaustiva de diseño — log-management-dashboard
 
  1. Wrapper principal (línea 1): estándar text-text-primary
  2. Botón back amber (línea 8): aplicar patrón secondary de la tabla estándar.
- 3. <h1> título (línea 14): text-slate-900 md:text-2xl dark:text-slate-100 → text-text-primary dark:text-text-dark-primary
- 4. <p> subtítulo (línea 17): text-slate-600 dark:text-slate-400 → estándar secondary
+ 3. `<h1>` título (línea 14): text-slate-900 md:text-2xl dark:text-slate-100 → text-text-primary dark:text-text-dark-primary
+ 4. `<p>` subtítulo (línea 17): text-slate-600 dark:text-slate-400 → estándar secondary
  5. Span "archived by" (línea 18): text-slate-700 dark:text-slate-200 → estándar secondary
  6. Botón cancelar edición (línea 51):
  border border-slate-300 bg-white ... text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700

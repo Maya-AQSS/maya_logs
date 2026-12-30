@@ -86,10 +86,10 @@ function ErrorCountWidget() {
       aria-label={t('widgets.errorCount.title')}
     >
       <div className="h-full flex flex-col items-center justify-center text-center px-2">
-        <span className="text-5xl sm:text-6xl font-extrabold leading-none text-gradient-danger">
+        <span className="text-3xl font-bold leading-none tabular-nums text-text-primary dark:text-text-dark-primary">
           {data ?? 0}
         </span>
-        <span className="mt-2 text-xs uppercase tracking-wider font-semibold text-text-secondary dark:text-text-dark-secondary">
+        <span className="mt-2 text-sm text-text-secondary dark:text-text-dark-secondary">
           {t('widgets.errorCount.subtitle')}
         </span>
       </div>

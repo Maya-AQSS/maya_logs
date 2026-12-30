@@ -44,8 +44,8 @@ poner otra versión.
 
 - Pulsar un paso: lo abre por dentro, con lo que ha tardado cada parte. Lo que está en marcha o acaba de fallar se abre solo.
 - «Volver a…» y «Poner en desarrollo»: cambian la versión de un entorno. A desarrollo puede ir cualquiera que tenga imagen.
-- «Publicar… como…» y «Poner en producción»: a producción solo van la que corre en desarrollo y las que ya estuvieron en
-  producción. Si aún no tiene etiqueta, se le pone antes.
+- «Publicar… como…» y «Poner en producción»: a producción solo van la que corre en desarrollo, si su servidor
+  sigue informando y dice que responde bien, y las que ya estuvieron en producción. Si aún no tiene etiqueta, se le pone antes.
 - «Ensayar en producción»: enseña qué cambiaría al poner esa versión, sin ponerla. Aquí vale también una sin etiqueta.
 - «Anular»: para un cambio pedido. En desarrollo, solo hasta que empieza a desplegarse: cortarlo a medias dejaría la
   aplicación bloqueada. Si ya ha empezado, se espera a que acabe y se vuelve a la versión anterior.
@@ -79,4 +79,4 @@ ejecuta más tarde por sorpresa.
 | `deployments.promote` | Pedir una versión más nueva que la que corre |
 | `deployments.rollback` | Pedir la vuelta a una anterior |
 
-Los tres los tiene el rol de administración. Anula un cambio quien podría haberlo pedido.
+Si no se puede saber cuál de las dos es más nueva, hacen falta los dos. Los tres los tiene el rol de administración. Anula un cambio quien podría haberlo pedido.

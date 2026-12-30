@@ -11,6 +11,8 @@ use App\Http\Resources\ArchivedLogResource;
 use App\Models\ArchivedLog;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Maya\Auth\Support\JwtSubject;
 use Maya\Http\Concerns\RespondsWithEnvelope;
 
 class ArchivedLogController extends Controller
@@ -54,16 +56,17 @@ class ArchivedLogController extends Controller
             $request->validated(),
         );
 
-        $dto = $this->archivedLogService->updateArchivedFields($id, $validatedFields);
+        // La policy ya ha rechazado una petición sin subject.
+        $dto = $this->archivedLogService->updateArchivedFields($id, $validatedFields, (string) JwtSubject::fromRequest($request));
 
         return $this->okData(new ArchivedLogResource($dto));
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
         $this->authorize('delete', ArchivedLog::class);
 
-        $this->archivedLogService->delete($id);
+        $this->archivedLogService->delete($id, (string) JwtSubject::fromRequest($request));
 
         return response()->json(null, 204);
     }

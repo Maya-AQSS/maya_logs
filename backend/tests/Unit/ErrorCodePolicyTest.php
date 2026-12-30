@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Maya\Profile\Dtos\UserProfileDto;
 use Maya\Profile\Enums\Locale;
 use Maya\Profile\Services\Contracts\UserProfileServiceInterface;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 uses(\Tests\TestCase::class);
 
@@ -106,7 +107,7 @@ it('denies all when jwt_user id is missing', function () {
     expect($policy->create(null)->denied())->toBeTrue();
 });
 
-it('denies when permissions array is null in profile', function () {
+it('no responde «sin permiso» si no se han podido leer los permisos', function () {
     $userId = 'user-uuid';
     $jwtUser = ['id' => $userId];
     $profile = new UserProfileDto(
@@ -120,5 +121,5 @@ it('denies when permissions array is null in profile', function () {
 
     $policy = makeErrorCodePolicy($jwtUser, $this->profileService);
 
-    expect($policy->create(null)->denied())->toBeTrue();
+    expect(fn () => $policy->create(null))->toThrow(ServiceUnavailableHttpException::class);
 });

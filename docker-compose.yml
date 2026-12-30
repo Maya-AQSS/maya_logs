@@ -2,7 +2,7 @@ name: ${MAYA_SLOT_PROJECT:-maya}-logs
 
 services:
 
-  # ─── Backend (Laravel 12 API) ────────────────────────────────
+  # ─── Backend (Laravel 13 API) ────────────────────────────────
   backend:
     build:
       context: ./backend
@@ -52,8 +52,9 @@ services:
       # ─── RabbitMQ (broker compartido en maya_infra) ─────────────
       RABBITMQ_HOST: ${RABBITMQ_HOST:-maya_rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
+      # Sin valor por defecto: sin el usuario propio del servicio, la app no arranca.
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       MAYA_MESSAGING_APP: maya-logs
       # ─── JWT / JWKS ───────────────────────────────────────────
@@ -119,8 +120,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-secret}
       REDIS_DB: ${REDIS_DB:-0}
       REVERB_APP_ID: ${REVERB_APP_ID:-maya-logs}
-      REVERB_APP_KEY: ${REVERB_APP_KEY:-maya-logs-key-change-me}
-      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-maya-logs-secret-change-me}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
       REVERB_HOST: ${REVERB_HOST}
       REVERB_PORT: ${REVERB_PORT:-443}
       REVERB_SCHEME: ${REVERB_SCHEME:-https}
@@ -184,8 +185,8 @@ services:
       REDIS_DB: ${REDIS_DB:-0}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-maya_rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       MAYA_MESSAGING_APP: maya-logs
       # ─── Logging ────────────────────────────────────────────────
@@ -199,7 +200,6 @@ services:
       QUEUE_CONNECTION: database
       WORKER_LABEL: "[worker]"
       WORKER_WAIT_MIGRATION: create_logs_table
-      WORKER_PATCH_CONSUMER: "1"
       WORKER_CONSUMERS: logs:consume
     entrypoint: ["/maya_infra/scripts/worker-entrypoint.sh"]
     command: []
@@ -227,7 +227,7 @@ services:
       VITE_REVERB_HOST: ${HOST_PREFIX}logs-reverb.${DOMAIN_SUFFIX}
       VITE_REVERB_PORT: ${VITE_REVERB_PORT:-443}
       VITE_REVERB_SCHEME: ${VITE_REVERB_SCHEME:-https}
-      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-maya-logs-key-change-me}
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
       MAYA_DEV_OVERRIDE_DIR: ${MAYA_DEV_OVERRIDE_DIR:-}
     volumes:
       - ./frontend:/app

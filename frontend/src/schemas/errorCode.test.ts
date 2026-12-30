@@ -54,10 +54,10 @@ describe('errorCodeFormSchema', () => {
     }
   });
 
-  it('rechaza code que exceda 50 chars', () => {
+  it('rechaza code que exceda 255 chars', () => {
     const result = errorCodeFormSchema.safeParse({
       application_id: '1',
-      code: 'X'.repeat(51),
+      code: 'X'.repeat(256),
       name: 'Test',
     });
 
@@ -74,11 +74,11 @@ describe('errorCodeFormSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rechaza name que exceda 200 chars', () => {
+  it('rechaza name que exceda 255 chars', () => {
     const result = errorCodeFormSchema.safeParse({
       application_id: '1',
       code: 'E001',
-      name: 'A'.repeat(201),
+      name: 'A'.repeat(256),
     });
 
     expect(result.success).toBe(false);
