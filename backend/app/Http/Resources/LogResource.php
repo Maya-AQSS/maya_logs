@@ -22,12 +22,16 @@ class LogResource extends JsonResource
             'id' => $dto->id,
             'severity' => $dto->severity,
             'message' => $dto->message,
-            'metadata' => $dto->metadata,
             'resolved' => $dto->resolved,
             'file' => $dto->file,
             'line' => $dto->line,
             'created_at' => $dto->createdAt,
         ];
+
+        // Solo en el detalle: los listados no leen esa columna.
+        if ($dto->metadataLoaded) {
+            $payload['metadata'] = $dto->metadata;
+        }
 
         if ($dto->applicationLoaded && $dto->application !== null) {
             $payload['application'] = [

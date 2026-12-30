@@ -84,6 +84,13 @@ describe('archivedLogEditSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('rechaza url_tutorial que exceda 500 chars, el tope de la API', () => {
+    const url = (length: number) => 'https://a.es/'.padEnd(length, 'x');
+
+    expect(archivedLogEditSchema.safeParse({ url_tutorial: url(500) }).success).toBe(true);
+    expect(archivedLogEditSchema.safeParse({ url_tutorial: url(501) }).success).toBe(false);
+  });
+
   it('emptyArchivedLogEdit tiene la estructura esperada', () => {
     expect(emptyArchivedLogEdit).toEqual({
       description: '',

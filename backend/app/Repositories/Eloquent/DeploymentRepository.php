@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories\Eloquent;
 
 use App\Enums\DeploymentEventType;
+use App\Models\Application;
 use App\Models\DeploymentEvent;
 use App\Models\DeploymentRelease;
 use App\Models\DeploymentState;
@@ -40,12 +41,16 @@ class DeploymentRepository implements DeploymentRepositoryInterface
             ->delete();
     }
 
-    public function saveRelease(string $service, string $version, array $attributes): DeploymentRelease
+    public function saveReleases(array $releases): void
     {
-        return DeploymentRelease::query()->updateOrCreate(
-            ['service' => $service, 'version' => $version],
-            $attributes,
-        );
+        // upsert() no pasa por los casts del modelo ni admite dos veces la misma fila.
+        $rows = collect($releases)
+            ->keyBy(fn (array $release): string => $release['service'].' '.$release['version'])
+            ->map(fn (array $release): array => (new DeploymentRelease($release))->getAttributes())
+            ->values()
+            ->all();
+
+        DeploymentRelease::query()->upsert($rows, ['service', 'version']);
     }
 
     public function deleteReleasesExcept(string $service, array $versions): void
@@ -114,12 +119,14 @@ class DeploymentRepository implements DeploymentRepositoryInterface
             ->get();
     }
 
-    public function countSevereLogsSince(string $applicationSlug, DateTimeInterface $since): int
+    public function countSevereLogsSince(string $applicationSlug, DateTimeInterface $since): ?int
     {
-        return Log::query()
+        $applicationId = Application::query()->where('slug', $applicationSlug)->value('id');
+
+        return $applicationId === null ? null : Log::query()
+            ->where('application_id', $applicationId)
             ->whereIn('severity', ['critical', 'high'])
             ->where('created_at', '>=', $since)
-            ->whereHas('application', fn ($query) => $query->where('slug', $applicationSlug))
             ->count();
     }
 }

@@ -29,17 +29,21 @@ class DeploymentVersions
      */
     public function build(Collection $releases, Collection $states, array $deployed): array
     {
+        $releases = $releases->values();
+
         // Lo que corre sale siempre, aunque el agente de desarrollo no lo tenga entre sus versiones.
         foreach ($states as $state) {
-            $running = self::plain($state->running_version);
-            if ($running !== null && ! $releases->contains('version', $running)) {
-                $releases->push(new DeploymentRelease([
+            $version = self::plain($state->running_version);
+            if ($version !== null && ! $releases->contains('version', $version)) {
+                $running = new DeploymentRelease([
                     'service' => $state->service,
-                    'version' => $running,
+                    'version' => $version,
                     'released_at' => $state->deployed_at,
                     'image_status' => DeploymentStatus::Unknown,
                     'registry_status' => DeploymentStatus::Unknown,
-                ]));
+                ]);
+                $newer = $releases->filter(fn (DeploymentRelease $release): bool => self::isNewerThanRunning($release, $running) === true);
+                $releases->splice($newer->isEmpty() ? 0 : $newer->keys()->last() + 1, 0, [$running]);
             }
         }
 
@@ -50,6 +54,39 @@ class DeploymentVersions
             ->map(fn (Collection $same): DeploymentVersionDto => $this->version($same, $states, $deployed))
             ->values()
             ->all();
+    }
+
+    /**
+     * Si una versión es más nueva que otra que corre y que el agente no tiene entre las suyas (`exists` es false): de
+     * esa solo se sabe el número y cuándo se puso. Null si no se puede saber.
+     */
+    public static function isNewerThanRunning(DeploymentRelease $release, DeploymentRelease $running): ?bool
+    {
+        [$scheme, $number] = self::number($release->version);
+        [$runningScheme, $runningNumber] = self::number($running->version);
+        if ($scheme !== null && $scheme === $runningScheme) {
+            return version_compare($number, $runningNumber, '>');
+        }
+
+        // Lo que se publicó después de poner la que corre es más nuevo. Al revés no vale: pudo ser una vuelta atrás.
+        return $release->released_at !== null && $running->released_at !== null && $release->released_at->isAfter($running->released_at)
+            ? true
+            : null;
+    }
+
+    /**
+     * El número de una etiqueta (`1.2.3`) o de una imagen de `main` (`0.0.0-main.17.gabcdef0`, `19.0-main.19`). Solo se
+     * comparan entre sí los de la misma clase.
+     *
+     * @return array{0: string|null, 1: string}
+     */
+    private static function number(string $version): array
+    {
+        return match (true) {
+            preg_match('/^\d+(\.\d+)+$/', $version) === 1 => ['tag', $version],
+            preg_match('/^(\d+(?:\.\d+)*-main)\.(\d+)(\.|$)/', $version, $match) === 1 => [$match[1], $match[2]],
+            default => [null, $version],
+        };
     }
 
     /**

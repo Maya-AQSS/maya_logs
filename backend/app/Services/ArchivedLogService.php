@@ -10,6 +10,7 @@ use App\Events\ArchivedLogWasDeleted;
 use App\Events\LogWasArchived;
 use App\Models\ArchivedLog;
 use App\Repositories\Contracts\ArchivedLogRepositoryInterface;
+use App\Services\Concerns\PublishesReadFailures;
 use App\Services\Contracts\ArchivedLogServiceInterface;
 use Maya\Http\Pagination\PaginatedDto;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -18,6 +19,8 @@ use Throwable;
 
 class ArchivedLogService implements ArchivedLogServiceInterface
 {
+    use PublishesReadFailures;
+
     public function __construct(
         private ArchivedLogRepositoryInterface $archivedLogRepository,
         private ResilientLogPublisher $resilientLogPublisher,
@@ -72,13 +75,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
         try {
             return $this->archivedLogRepository->findOrFail($id);
         } catch (Throwable $e) {
-            $this->resilientLogPublisher->publishFromThrowable(
-                $e,
-                'medium',
-                'LAR-LOG-004',
-                ['archived_log_id' => $id],
-                MessagingConfig::appSlug(),
-            );
+            $this->publishReadFailure($e, 'LAR-LOG-004', ['archived_log_id' => $id]);
             throw $e;
         }
     }
@@ -86,15 +83,14 @@ class ArchivedLogService implements ArchivedLogServiceInterface
     /**
      * Actualiza los campos de un log archivado y devuelve el DTO resultante.
      *
-     * El actor en auditoría es `archived_by_id` (subject JWT), coherente con {@see ArchivedLogPolicy}.
      * Si los valores ya coinciden con lo enviado (no-op / doble envío), no se persiste ni se emite
      * {@see ArchivedLogFieldsWereUpdated} (evita duplicar filas en maya.audit).
      */
-    public function updateArchivedFields(int $id, array $fields): ArchivedLogDto
+    public function updateArchivedFields(int $id, array $fields, string $actorUserId): ArchivedLogDto
     {
-        try {
-            $archivedLog = $this->loadModelOrFail($id);
+        $archivedLog = $this->loadModelOrFail($id);
 
+        try {
             $sanitized = array_map(
                 static fn ($value) => is_string($value) ? (blank($value) ? null : trim($value)) : $value,
                 $fields
@@ -113,7 +109,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
 
             ArchivedLogFieldsWereUpdated::dispatch(
                 $archivedLog->id,
-                (string) $archivedLog->archived_by_id,
+                $actorUserId,
                 $previousValue,
                 $sanitized,
             );
@@ -137,18 +133,18 @@ class ArchivedLogService implements ArchivedLogServiceInterface
      * Solo se emite {@see ArchivedLogWasDeleted} si el soft delete se aplicó (evita duplicar audit
      * si {@see ArchivedLogRepositoryInterface::delete} no modifica filas).
      */
-    public function delete(int $id): void
+    public function delete(int $id, string $actorUserId): void
     {
+        $archivedLog = $this->loadModelOrFail($id);
+
         try {
-            $archivedLog = $this->loadModelOrFail($id);
             $archivedLogId = $archivedLog->id;
-            $archivedByUserId = (string) $archivedLog->archived_by_id;
 
             if (! $this->archivedLogRepository->delete($archivedLog)) {
                 return;
             }
 
-            ArchivedLogWasDeleted::dispatch($archivedLogId, $archivedByUserId);
+            ArchivedLogWasDeleted::dispatch($archivedLogId, $actorUserId);
         } catch (Throwable $e) {
             $this->resilientLogPublisher->publishFromThrowable(
                 $e,
@@ -178,7 +174,7 @@ class ArchivedLogService implements ArchivedLogServiceInterface
     private function archivedLogSanitizedDiffersFromModel(ArchivedLog $archivedLog, array $sanitized): bool
     {
         foreach ($sanitized as $key => $value) {
-            if ($archivedLog->getAttribute($key) != $value) {
+            if ($archivedLog->getAttribute($key) !== $value) {
                 return true;
             }
         }

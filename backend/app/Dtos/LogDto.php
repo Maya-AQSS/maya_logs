@@ -24,6 +24,7 @@ final readonly class LogDto
         public ?ErrorCodeRefDto $errorCode,
         public bool $errorCodeLoaded,
         public bool $applicationLoaded,
+        public bool $metadataLoaded,
     ) {}
 
     public static function fromModel(Log $m): self
@@ -48,6 +49,7 @@ final readonly class LogDto
                 : null,
             applicationLoaded: $applicationLoaded,
             errorCodeLoaded: $errorCodeLoaded,
+            metadataLoaded: array_key_exists('metadata', $m->getAttributes()),
         );
     }
 }

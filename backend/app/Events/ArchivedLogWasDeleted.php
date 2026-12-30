@@ -18,7 +18,7 @@ final class ArchivedLogWasDeleted implements AuditableEvent
 
     public function __construct(
         public readonly int $archivedLogId,
-        public readonly string $archivedByUserId,
+        public readonly string $actorUserId,
     ) {}
 
     public function toAuditPayload(): array
@@ -28,7 +28,7 @@ final class ArchivedLogWasDeleted implements AuditableEvent
             'entityType' => 'archived_log',
             'entityId' => (string) $this->archivedLogId,
             'action' => 'delete',
-            'userId' => $this->archivedByUserId,
+            'userId' => $this->actorUserId,
         ];
     }
 }

@@ -6,7 +6,7 @@ Permite visualizar errores en tiempo real (SSE), filtrarlos por severidad, orige
 
 ## Stack
 
-- **Backend** → Laravel 12 API (PHP 8.4) + JWT RS256 (Keycloak)
+- **Backend** → Laravel 13 API (PHP 8.4) + JWT RS256 (Keycloak)
 - **Frontend** → React 19 + Vite 8 + TypeScript 5.9 + Tailwind 4 + React Router 7
 - **Mensajería** → RabbitMQ (AMQP consumer `logs:consume`)
 - **DB** → PostgreSQL 17 (compartida vía `maya_infra/`)
@@ -17,7 +17,7 @@ Permite visualizar errores en tiempo real (SSE), filtrarlos por severidad, orige
 
 ```text
 maya_logs/
-├── backend/              # Laravel 12 API (expone :8002)
+├── backend/              # Laravel 13 API (expone :8002)
 │   ├── app/ routes/ database/ ...
 │   └── docker/           # Dockerfile + entrypoint PHP
 ├── frontend/             # React 19 + Vite (expone :5176)

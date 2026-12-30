@@ -31,10 +31,14 @@ interface ArchivedLogServiceInterface
 
     /**
      * @param  array<string, mixed>  $fields
+     * @param  string  $actorUserId  quién edita (subject JWT): a su nombre queda la auditoría
      */
-    public function updateArchivedFields(int $id, array $fields): ArchivedLogDto;
+    public function updateArchivedFields(int $id, array $fields, string $actorUserId): ArchivedLogDto;
 
-    public function delete(int $id): void;
+    /**
+     * @param  string  $actorUserId  quién borra (subject JWT): a su nombre queda la auditoría
+     */
+    public function delete(int $id, string $actorUserId): void;
 
     public function archiveFromLogId(int $logId, string $archivedByUserId): ArchivedLogDto;
 

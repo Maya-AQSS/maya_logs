@@ -4,32 +4,43 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\ArchivedLog;
 use App\Models\Comment;
+use App\Models\ErrorCode;
 use App\Repositories\Contracts\CommentRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\LazyCollection;
 
 class CommentRepository implements CommentRepositoryInterface
 {
+    /** Un comentario puede ocupar 10 MB. */
+    private const LIST_CHUNK = 5;
+
     /**
-     * Busca un comentario por su id.
+     * Busca un comentario por su id. No encuentra los de un archivado borrado, que tampoco se listan.
      */
     public function findOrFail(int $id): Comment
     {
-        return Comment::query()->findOrFail($id);
+        return Comment::query()
+            ->whereHasMorph('commentable', [ArchivedLog::class, ErrorCode::class])
+            ->findOrFail($id);
     }
 
     /**
-     * Lista los comentarios para un modelo comentable.
+     * {@inheritDoc}
      */
-    public function listForCommentable(string $commentableType, int $commentableId): Collection
+    public function listForCommentable(string $commentableType, int $commentableId): LazyCollection
     {
-        /** @var Collection<int, Comment> */
-        return Comment::query()
+        $newestFirst = fn (): Builder => Comment::query()->latest()->latest('id');
+
+        $ids = $newestFirst()
             ->where('commentable_type', $commentableType)
             ->where('commentable_id', $commentableId)
-            ->with('user')
-            ->latest()
-            ->get();
+            ->pluck('id');
+
+        return LazyCollection::make($ids)
+            ->chunk(self::LIST_CHUNK)
+            ->flatMap(fn (LazyCollection $chunk) => $newestFirst()->with('user')->findMany($chunk->all()));
     }
 
     /**

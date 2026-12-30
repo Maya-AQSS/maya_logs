@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api;
 
 use App\Dtos\LogFilterDto;
+use App\Http\Requests\Api\Concerns\NormalizesDateRange;
 use Maya\Http\Http\Requests\PaginatedFilterRequest;
 
 class ListLogsRequest extends PaginatedFilterRequest
 {
+    use NormalizesDateRange;
+
     protected function filterRules(): array
     {
         return [
@@ -17,7 +20,7 @@ class ListLogsRequest extends PaginatedFilterRequest
             'application_id' => ['nullable', 'integer'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
-            'error_code' => ['nullable', 'string', 'max:50'],
+            'error_code' => ['nullable', 'string', 'max:255'],
             'archived' => ['nullable', 'string', 'in:only,without'],
             'resolved' => ['nullable', 'string', 'in:only,unresolved'],
             'search' => ['nullable', 'string', 'max:255'],

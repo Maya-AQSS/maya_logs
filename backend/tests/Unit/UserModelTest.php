@@ -34,3 +34,9 @@ it('casts is_active to boolean', function () {
     $user->is_active = '0';
     expect($user->is_active)->toBeFalse();
 });
+
+it('no serializa los datos personales', function () {
+    $user = (new User)->forceFill(['name' => 'Ana', 'dni' => '00000000T', 'employee_id' => 'E7', 'employee_type' => 'docente']);
+
+    expect($user->toArray())->toHaveKey('name')->not->toHaveKeys(['dni', 'employee_id', 'employee_type']);
+});

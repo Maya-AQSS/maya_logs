@@ -48,11 +48,11 @@ class DeploymentRequestController extends Controller
         )));
     }
 
-    public function cancel(int $id): JsonResponse
+    public function cancel(Request $request, int $id): JsonResponse
     {
         $this->authorize('cancel', $this->requests->find($id));
 
-        return $this->okData(new DeploymentRequestResource($this->requests->cancel($id)));
+        return $this->okData(new DeploymentRequestResource($this->requests->cancel($id, (string) JwtSubject::fromRequest($request))));
     }
 
     /** Agente: la siguiente petición de su entorno, o nada. */

@@ -22,8 +22,6 @@ class ArchivedLogResource extends JsonResource
             'id' => $dto->id,
             'severity' => $dto->severity,
             'message' => $dto->message,
-            'metadata' => $dto->metadata,
-            'metadata_formatted' => $dto->metadataFormatted,
             'description' => $dto->description,
             'url_tutorial' => $dto->urlTutorial,
             'original_created_at' => $dto->originalCreatedAt,
@@ -31,6 +29,12 @@ class ArchivedLogResource extends JsonResource
             'updated_at' => $dto->updatedAt,
             'deleted_at' => $dto->deletedAt,
         ];
+
+        // Solo en el detalle: los listados no leen esa columna.
+        if ($dto->metadataLoaded) {
+            $payload['metadata'] = $dto->metadata;
+            $payload['metadata_formatted'] = $dto->metadataFormatted;
+        }
 
         if ($dto->applicationLoaded) {
             $payload['application'] = $dto->application !== null

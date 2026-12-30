@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use App\Models\ArchivedLog;
 use App\Models\User;
+use App\Repositories\Contracts\LogRepositoryInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
+use Maya\Messaging\Publishers\LogPublisher;
 
 uses(RefreshDatabase::class);
 
@@ -191,11 +195,7 @@ it('filters resolved logs', function () {
     // ListLogsRequest acepta 'resolved' ∈ {only, unresolved} (no 0/1).
     $response = $this->getJson('/api/v1/logs?resolved=only');
 
-    $response->assertOk();
-    $resolvedValues = collect($response->json('data'))->pluck('resolved')->all();
-    foreach ($resolvedValues as $resolved) {
-        expect($resolved)->toBeTrue();
-    }
+    $response->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.resolved', true);
 });
 
 it('respects per_page parameter', function () {
@@ -282,3 +282,130 @@ it('stream response contains event and data lines', function () {
     expect($content)->toContain('event: logs');
     expect($content)->toContain('data: ');
 });
+
+// ─── archivar ───────────────────────────────────────────────────────────────
+
+it('archiva un log a nombre de quien lo pide, lo audita una vez y no lo repite', function () {
+    grantLogsPermission('archived-logs.create');
+    $audits = recordAudits();
+    $log = makeLog(['message' => 'fallo', 'severity' => 'critical']);
+
+    $id = $this->postJson("/api/v1/logs/{$log}/archive")->assertCreated()
+        ->assertJsonPath('data.already_archived', false)->json('data.archived_log_id');
+    $this->assertDatabaseHas('archived_logs', [
+        'id' => $id, 'archived_by_id' => $this->userId, 'message' => 'fallo', 'severity' => 'critical',
+    ]);
+
+    $this->postJson("/api/v1/logs/{$log}/archive")->assertOk()
+        ->assertJsonPath('data.already_archived', true)->assertJsonPath('data.archived_log_id', $id);
+    $this->assertDatabaseCount('archived_logs', 1);
+    expect($audits)->toHaveCount(1)->and($audits[0]['user'])->toBe($this->userId);
+});
+
+it('archivar un log que no existe da 404', function () {
+    grantLogsPermission('archived-logs.create');
+
+    $this->postJson('/api/v1/logs/99999/archive')->assertNotFound();
+});
+
+it('filtra los logs archivados y los que no lo están, sin contar los archivados borrados', function (string $filtro, array $mensajes) {
+    $app = makeApplication();
+    foreach (['archivado', 'borrado', 'suelto'] as $mensaje) {
+        makeLog(['application_id' => $app, 'message' => $mensaje]);
+    }
+    foreach (['archivado' => null, 'borrado' => now()] as $mensaje => $borrado) {
+        DB::table('archived_logs')->insert([
+            'application_id' => $app, 'archived_by_id' => $this->userId, 'severity' => 'high', 'message' => $mensaje,
+            'original_created_at' => now(), 'archived_at' => now(), 'deleted_at' => $borrado,
+        ]);
+    }
+
+    $data = $this->getJson("/api/v1/logs?archived={$filtro}")->assertOk()->json('data');
+
+    expect(collect($data)->pluck('message')->sort()->values()->all())->toBe($mensajes);
+})->with([['only', ['archivado']], ['without', ['borrado', 'suelto']]]);
+
+it('el filtro «hasta» incluye el día elegido', function () {
+    $this->travelTo('2026-12-20 15:00:00');
+    makeLog(['created_at' => now()]);
+
+    $this->getJson('/api/v1/logs?date_from=2026-12-20&date_to=2026-12-20')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/v1/logs?date_to=2026-12-19')->assertOk()->assertJsonCount(0, 'data');
+});
+
+// ─── resolver ───────────────────────────────────────────────────────────────
+
+it('audita quién resuelve un log, y solo la primera vez', function () {
+    $audits = recordAudits();
+    $id = makeLog();
+
+    $this->patchJson("/api/v1/logs/{$id}/resolve")->assertOk();
+    $this->patchJson("/api/v1/logs/{$id}/resolve")->assertOk();
+
+    expect((array) $audits)->toBe([[
+        'entity' => 'log', 'action' => 'log_resolved', 'user' => $this->userId,
+        'previous' => ['resolved' => false], 'new' => ['resolved' => true],
+    ]]);
+});
+
+// ─── orden y paginación ─────────────────────────────────────────────────────
+
+it('ordena por gravedad, no por orden alfabético', function () {
+    foreach (['low', 'critical', 'other', 'medium', 'high'] as $severity) {
+        makeLog(['severity' => $severity]);
+    }
+
+    $orden = fn (string $dir): array => array_column($this->getJson("/api/v1/logs?sort_by=severity&sort_dir={$dir}")->json('data'), 'severity');
+
+    expect($orden('asc'))->toBe(['critical', 'high', 'medium', 'low', 'other'])
+        ->and($orden('desc'))->toBe(['other', 'low', 'medium', 'high', 'critical']);
+});
+
+it('no repite ni se salta logs entre páginas aunque empaten', function (string $sortBy) {
+    $app = makeApplication();
+    $now = now();
+    $ids = array_map(fn () => makeLog(['application_id' => $app, 'created_at' => $now]), range(1, 30));
+
+    $vistos = [];
+    foreach (range(1, 6) as $page) {
+        $data = $this->getJson("/api/v1/logs?sort_by={$sortBy}&per_page=5&page={$page}")->assertOk()->json('data');
+        array_push($vistos, ...array_column($data, 'id'));
+    }
+
+    expect($vistos)->toBe(array_reverse($ids));
+})->with(['created_at', 'severity', 'application']);
+
+it('el listado por defecto tiene un índice por fecha', function () {
+    $columnas = array_column(Schema::getIndexes('logs'), 'columns');
+
+    expect($columnas)->toContain(['created_at', 'id']);
+});
+
+// ─── stream ─────────────────────────────────────────────────────────────────
+
+it('el stream responde 500 si no puede leer los logs', function () {
+    $this->mock(LogRepositoryInterface::class)->shouldReceive('streamPayloadDtos')->andThrow(new RuntimeException('bd caída'));
+
+    $this->get('/api/v1/logs/stream')->assertStatus(500);
+});
+
+// ─── incidencias al leer ────────────────────────────────────────────────────
+
+it('no publica una avería como un log que no existe', function (Throwable $error, int $status, string $codigo, string $gravedad) {
+    $this->mock(LogRepositoryInterface::class)->shouldReceive('findOrFailWithArchivedLogId')->andThrow($error);
+    $this->mock(LogPublisher::class)->shouldReceive('publish')->once()
+        ->withArgs(fn (string $severity, string $message, ?string $errorCode) => [$severity, $errorCode] === [$gravedad, $codigo]);
+
+    $this->getJson('/api/v1/logs/1')->assertStatus($status);
+})->with([
+    'avería' => [new RuntimeException('bd caída'), 500, 'LAR-LOG-021', 'high'],
+    'no existe' => [new ModelNotFoundException, 404, 'LAR-LOG-019', 'medium'],
+]);
+
+it('el navegador no guarda en disco las respuestas con logs', function (string $url) {
+    $id = makeLog();
+
+    $header = $this->get(str_replace('{id}', (string) $id, $url))->assertOk()->baseResponse->headers;
+
+    expect($header->hasCacheControlDirective('no-store'))->toBeTrue();
+})->with(['/api/v1/logs', '/api/v1/logs/{id}', '/api/v1/logs/stream', '/api/v1/dashboard']);

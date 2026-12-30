@@ -26,8 +26,12 @@ interface DeploymentRepositoryInterface
      */
     public function deleteStatesExcept(string $environment, array $services): void;
 
-    /** @param  array<string, mixed>  $attributes */
-    public function saveRelease(string $service, string $version, array $attributes): DeploymentRelease;
+    /**
+     * Crea o actualiza, por servicio y versión.
+     *
+     * @param  list<array<string, mixed>>  $releases
+     */
+    public function saveReleases(array $releases): void;
 
     /**
      * Quita las versiones de un servicio que el agente ya no ve: se han borrado de la registry. El historial se queda.
@@ -57,6 +61,6 @@ interface DeploymentRepositoryInterface
     /** @return Collection<int, DeploymentEvent> los más recientes primero */
     public function events(string $service, int $limit): Collection;
 
-    /** Errores graves (critical y high) recibidos de una aplicación desde una fecha. */
-    public function countSevereLogsSince(string $applicationSlug, DateTimeInterface $since): int;
+    /** Errores graves (critical y high) recibidos de una aplicación desde una fecha. Null si no está registrada. */
+    public function countSevereLogsSince(string $applicationSlug, DateTimeInterface $since): ?int;
 }

@@ -45,7 +45,8 @@ Route::prefix('v1')->group(function () {
         });
 
         // ── Rutas protegidas por JWT + permiso de acceso a la app ──
-        Route::middleware(['jwt', 'permission:logs.login'])->group(function () {
+        // Los logs pueden llevar datos personales: el navegador no debe guardarlos en disco.
+        Route::middleware(['jwt', 'permission:logs.login', 'cache.headers:no_store'])->group(function () {
 
                 // Dashboard (BFF): cards de severidad + totales por aplicación
                 Route::get('/dashboard', [DashboardController::class, 'index']);
@@ -68,7 +69,7 @@ Route::prefix('v1')->group(function () {
 
                 // Comments sobre ArchivedLogs
                 Route::get('/archived-logs/{id}/comments', [ArchivedLogCommentController::class, 'index'])->whereNumber('id')->middleware('permission:archived-logs.show');
-                Route::post('/archived-logs/{id}/comments', [ArchivedLogCommentController::class, 'store'])->whereNumber('id')->middleware('permission:archived-logs.comment.create');
+                Route::post('/archived-logs/{id}/comments', [ArchivedLogCommentController::class, 'store'])->whereNumber('id')->middleware(['permission:archived-logs.comment.create', 'throttle:comments']);
 
                 // Error codes
                 Route::get('/error-codes', [ErrorCodeController::class, 'index'])->middleware('permission:error-code.index');
@@ -79,7 +80,7 @@ Route::prefix('v1')->group(function () {
 
                 // Comments sobre ErrorCodes
                 Route::get('/error-codes/{id}/comments', [ErrorCodeCommentController::class, 'index'])->whereNumber('id')->middleware('permission:error-code.show');
-                Route::post('/error-codes/{id}/comments', [ErrorCodeCommentController::class, 'store'])->whereNumber('id')->middleware('permission:error-code.comment.create');
+                Route::post('/error-codes/{id}/comments', [ErrorCodeCommentController::class, 'store'])->whereNumber('id')->middleware(['permission:error-code.comment.create', 'throttle:comments']);
 
                 // Panel de despliegues
                 Route::get('/deployments', [DeploymentController::class, 'index'])->middleware('permission:deployments.index');
@@ -95,7 +96,7 @@ Route::prefix('v1')->group(function () {
                 });
 
                 // Comments (shallow): update / delete por id
-                Route::match(['put', 'patch'], '/comments/{id}', [CommentController::class, 'update'])->whereNumber('id');
+                Route::match(['put', 'patch'], '/comments/{id}', [CommentController::class, 'update'])->whereNumber('id')->middleware('throttle:comments');
                 Route::delete('/comments/{id}', [CommentController::class, 'destroy'])->whereNumber('id');
         });
 

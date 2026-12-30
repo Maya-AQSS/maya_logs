@@ -49,13 +49,7 @@ class ArchivedLogPolicy
             return Response::deny(__('api.error_codes.forbidden'), 'archived_logs_permission_denied')->withStatus(403);
         }
 
-        $profile = $this->profileService->getProfile($userId, $jwtProfile);
-        $permissions = $profile->extra['permissions'] ?? null;
-        if (! is_array($permissions)) {
-            return Response::deny(__('api.error_codes.forbidden'), 'archived_logs_permission_denied')->withStatus(403);
-        }
-
-        if (in_array($permissionSlug, $permissions, true)) {
+        if (in_array($permissionSlug, $this->permissionsFor($userId, $jwtProfile), true)) {
             return Response::allow();
         }
 

@@ -63,9 +63,9 @@ interface LogRepositoryInterface
     public function findOrFailWithArchivedLogId(int $id): array;
 
     /**
-     * Marca el log como resuelto (resolved = true).
+     * Marca el log como resuelto (resolved = true). Devuelve false si ya lo estaba.
      */
-    public function resolved(int $logId): void;
+    public function resolved(int $logId): bool;
 
     /**
      * Devuelve los DTOs más recientes para streaming en tiempo real.
@@ -80,7 +80,8 @@ interface LogRepositoryInterface
     public function isInTransaction(): bool;
 
     /**
-     * Cuenta los logs con alguna de las severidades dadas creados desde $since (inclusive).
+     * Cuenta los logs con alguna de las severidades dadas llegados desde $since (inclusive). Por la hora
+     * de llegada y no por la que traen: si la cola se retrasa, los errores siguen siendo una novedad.
      *
      * @param  list<string>  $severities
      */

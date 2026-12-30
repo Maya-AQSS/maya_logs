@@ -8,15 +8,13 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
-    // Evita doble registro: el withEvents() por defecto de configure() descubre Listeners
-    // además de App\Providers\EventServiceProvider::$listen (p. ej. Foo y Foo@handle).
-    ->withEvents(false)
     ->withRouting(
         api: __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
         health: '/up',
     )
+    // Con `channels:` en withRouting habría otra /broadcasting/auth, fuera de la API y con sesión.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api/v1', 'middleware' => ['api', 'jwt']])
     ->withMiddleware(function (Middleware $middleware): void {
         // Registro común Maya: trustProxies('*') + HandleCors prepended al grupo
         // api (defaults del helper), más los alias y el prepend propios de logs.
@@ -28,6 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Http\Middleware\SetLocaleFromAcceptLanguage::class,
             ],
         ]);
+        // Laravel adelanta los límites de peticiones: sin esto se aplicarían antes de saber quién llama.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\ThrottleRequests::class,
+            prepend: \Maya\Auth\Middleware\JwtMiddleware::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         /**

@@ -6,6 +6,8 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -20,11 +22,18 @@ class AuthenticateDeploymentAgent
 
     public function handle(Request $request, Closure $next): Response
     {
+        $configured = array_filter((array) config('deployments.tokens'));
         /** @var array<string, string> $tokens */
         $tokens = array_filter(
-            (array) config('deployments.tokens'),
+            $configured,
             static fn (mixed $token): bool => is_string($token) && strlen($token) >= self::MIN_TOKEN_LENGTH,
         );
+        $ignored = array_keys(array_diff_key($configured, $tokens));
+
+        // Una vez por hora: los agentes llaman cada pocos segundos.
+        if ($ignored !== [] && Cache::add('deployments:short_tokens:'.implode(',', $ignored), true, now()->addHour())) {
+            Log::warning('deployments.token_too_short', ['environments' => $ignored, 'min_length' => self::MIN_TOKEN_LENGTH]);
+        }
 
         if ($tokens === []) {
             return response()->json(['message' => __('api.deployments.not_configured')], 503);
@@ -40,6 +49,11 @@ class AuthenticateDeploymentAgent
         }
 
         if ($environment === null) {
+            // Alguien prueba claves o a un agente le han cambiado la suya. Una vez por minuto y dirección.
+            if (Cache::add('deployments:invalid_token:'.$request->ip(), true, now()->addMinute())) {
+                Log::warning('deployments.invalid_token', ['ip' => $request->ip(), 'path' => $request->path()]);
+            }
+
             return response()->json(['message' => __('api.deployments.invalid_token')], 401);
         }
 

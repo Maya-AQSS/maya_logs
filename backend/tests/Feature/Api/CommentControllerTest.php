@@ -2,13 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Dtos\CommentDto;
+use App\Http\Resources\CommentResource;
+use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Auth\Middleware\JwtMiddleware;
 use Maya\Auth\Middleware\RequirePermissionMiddleware;
+use Maya\Profile\Dtos\UserProfileDto;
+use Maya\Profile\Enums\Locale;
+use Maya\Profile\Services\Contracts\UserProfileServiceInterface;
 
 uses(RefreshDatabase::class);
 
@@ -96,7 +103,9 @@ it('returns 403 when another user tries to update a comment', function () {
         'content' => 'Should not succeed',
     ]);
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'forbidden', 'message' => __('api.auth.forbidden')],
+    ]);
 });
 
 it('returns 404 when updating non-existent comment', function () {
@@ -162,11 +171,54 @@ it('returns 403 when another user tries to delete a comment', function () {
 
     $response = $this->deleteJson("/api/v1/comments/{$commentId}");
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'forbidden', 'message' => __('api.auth.forbidden')],
+    ]);
 });
 
 it('returns 404 when deleting non-existent comment', function () {
     $response = $this->deleteJson('/api/v1/comments/99999');
 
     $response->assertNotFound();
+});
+
+// ─── casos límite ─────────────────────────────────────────────────────────────
+
+it('guarda saneado un comentario al editarlo', function () {
+    $id = makeComment($this->archivedLogId, $this->userId);
+
+    $this->patchJson("/api/v1/comments/{$id}", ['content' => '<p onclick="x()">hola</p><script>alert(1)</script>'])->assertOk();
+
+    $this->assertDatabaseHas('comments', ['id' => $id, 'content' => '<p>hola</p>']);
+});
+
+it('los comentarios de un archivado borrado no se leen, ni se editan, ni se borran', function () {
+    $id = makeComment($this->archivedLogId, $this->userId);
+    DB::table('archived_logs')->update(['deleted_at' => now()]);
+
+    $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertNotFound();
+    $this->patchJson("/api/v1/comments/{$id}", ['content' => 'Otro texto'])->assertNotFound();
+    $this->deleteJson("/api/v1/comments/{$id}")->assertNotFound();
+
+    $this->assertDatabaseHas('comments', ['id' => $id, 'content' => 'Original comment']);
+});
+
+it('sabe si quien mira puede editar aunque la petición solo traiga el JWT', function () {
+    $comment = CommentDto::fromModel(Comment::query()->findOrFail(makeComment($this->archivedLogId, $this->userId)));
+    $request = Request::create('/');
+    $request->attributes->set('jwt_user', ['id' => $this->userId]);
+
+    expect((new CommentResource($comment))->resolve($request)['can_edit'])->toBeTrue();
+});
+
+it('si no se pueden leer los permisos, una acción da 503 y el listado se muestra sin borrar', function () {
+    $id = makeComment($this->archivedLogId, 'otra-persona');
+    $this->mock(UserProfileServiceInterface::class)->shouldReceive('getProfile')->andReturn(new UserProfileDto(
+        id: $this->userId, email: '', name: '', locale: Locale::Spanish,
+        extra: ['permissions' => [], '_status' => ['permissions' => 'unavailable']],
+    ));
+
+    $this->getJson("/api/v1/archived-logs/{$this->archivedLogId}/comments")->assertOk()->assertJsonPath('data.0.can_delete', false);
+    $this->deleteJson("/api/v1/comments/{$id}")->assertStatus(503);
+    $this->deleteJson("/api/v1/archived-logs/{$this->archivedLogId}")->assertStatus(503);
 });

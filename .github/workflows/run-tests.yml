@@ -6,16 +6,19 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 jobs:
   tests:
-    name: Feature & Unit tests — PostgreSQL 18
+    name: Feature & Unit tests — PostgreSQL 17
     runs-on: ubuntu-latest
 
     # Exime el boot-guard AMQP durante package:discover (sin RABBITMQ_* en CI).
     # Además, .env.example interpola ${HOST_PREFIX}/${DOMAIN_SUFFIX}/${MAYA_SLOT*}
     # (los inyecta el slot de dev); sin definirlas, APP_URL/REVERB_HOST quedan
     # malformados ("Invalid URI: Host is malformed") y el boot de artisan peta.
-    # Los tests corren sobre sqlite (phpunit.xml), así que basta con valores
+    # Los tests usan la BD de phpunit-pgsql.xml, así que basta con valores
     # válidos para la interpolación.
     env:
       APP_ENV: testing
@@ -52,10 +55,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup PHP 8.4 with pgsql extension
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: "8.4"
           # pdo_pgsql es la extensión PDO para PostgreSQL.
@@ -64,7 +67,7 @@ jobs:
           coverage: none
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: backend/vendor
           key: composer-${{ hashFiles('backend/composer.lock') }}
@@ -85,7 +88,7 @@ jobs:
       # No hace falta un paso explícito de migrate aquí.
       # Usamos el binario de Pest directamente para evitar que artisan test
       # pase --configuration implícitamente y colisione con el nuestro.
-      - name: Run tests against PostgreSQL 18
+      - name: Run tests against PostgreSQL 17
         run: ./vendor/bin/pest --configuration=phpunit-pgsql.xml
         env:
           # Estas variables de entorno son redundantes con phpunit-pgsql.xml

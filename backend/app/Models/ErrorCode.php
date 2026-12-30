@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\ErrorCodeObserver;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Cache;
 
+#[Fillable(['code', 'application_id', 'name', 'file', 'line', 'description'])]
 #[ObservedBy([ErrorCodeObserver::class])]
 class ErrorCode extends Model
 {
@@ -21,9 +23,9 @@ class ErrorCode extends Model
     protected static function booted(): void
     {
         // booted() es el hook recomendado desde Laravel 8+.
-        // Cascade delete comments when error code is deleted
+        // Cascade delete comments when error code is deleted. Uno a uno: cada borrado se audita.
         static::deleting(function (self $errorCode) {
-            $errorCode->comments()->delete();
+            $errorCode->comments()->lazyById(10)->each(fn (Comment $comment) => $comment->delete());
         });
 
         // Invalida el cache del selector de error codes cuando se crea o edita uno.
@@ -31,15 +33,6 @@ class ErrorCode extends Model
             Cache::forget('error_codes:for_select');
         });
     }
-
-    protected $fillable = [
-        'code',
-        'application_id',
-        'name',
-        'file',
-        'line',
-        'description',
-    ];
 
     protected function casts(): array
     {

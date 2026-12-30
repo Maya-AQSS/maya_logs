@@ -50,6 +50,13 @@ function grantPermission(string $slug): void
     ]);
 }
 
+function existingLog(): int
+{
+    return DB::table('logs')->insertGetId([
+        'application_id' => 1, 'severity' => 'high', 'message' => 'm', 'resolved' => false, 'created_at' => now(),
+    ]);
+}
+
 it('denies logs index without logs.index', function () {
     $response = $this->getJson('/api/v1/logs');
 
@@ -76,9 +83,7 @@ it('allows log show with logs.show', function () {
     grantPermission('logs.index');
     grantPermission('logs.show');
 
-    $response = $this->getJson('/api/v1/logs/1');
-
-    expect($response->status())->toBeIn([200, 404]);
+    $this->getJson('/api/v1/logs/'.existingLog())->assertOk();
 });
 
 it('denies resolve without logs.update', function () {
@@ -93,7 +98,24 @@ it('allows resolve with logs.update', function () {
     grantPermission('logs.show');
     grantPermission('logs.update');
 
-    $response = $this->patchJson('/api/v1/logs/1/resolve');
-
-    expect($response->status())->toBeIn([200, 404, 422]);
+    $this->patchJson('/api/v1/logs/'.existingLog().'/resolve')->assertOk();
 });
+
+it('closes the stream and the comments to people who only have logs.login', function (string $method, string $path) {
+    $archived = DB::table('archived_logs')->insertGetId([
+        'application_id' => 1, 'archived_by_id' => 'otra-persona', 'severity' => 'high', 'message' => 'm',
+        'original_created_at' => now(), 'archived_at' => now(),
+    ]);
+    $code = DB::table('error_codes')->insertGetId(['code' => 'E1', 'name' => 'uno', 'application_id' => 1]);
+
+    $this->json($method, '/api/v1/'.strtr($path, ['{archived}' => $archived, '{code}' => $code]), ['content' => '<p>comentario</p>'])
+        ->assertForbidden();
+    $this->assertDatabaseCount('comments', 0);
+})->with([
+    ['GET', 'logs/stream'],
+    ['GET', 'archived-logs/{archived}'],
+    ['GET', 'archived-logs/{archived}/comments'],
+    ['POST', 'archived-logs/{archived}/comments'],
+    ['GET', 'error-codes/{code}/comments'],
+    ['POST', 'error-codes/{code}/comments'],
+]);

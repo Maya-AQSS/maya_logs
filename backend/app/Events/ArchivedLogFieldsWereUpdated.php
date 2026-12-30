@@ -22,7 +22,7 @@ final class ArchivedLogFieldsWereUpdated implements AuditableEvent
      */
     public function __construct(
         public readonly int $archivedLogId,
-        public readonly string $archivedByUserId,
+        public readonly string $actorUserId,
         public readonly array $previousValue,
         public readonly array $newValue,
     ) {}
@@ -34,7 +34,7 @@ final class ArchivedLogFieldsWereUpdated implements AuditableEvent
             'entityType' => 'archived_log',
             'entityId' => (string) $this->archivedLogId,
             'action' => 'update.fields',
-            'userId' => $this->archivedByUserId,
+            'userId' => $this->actorUserId,
             'previousValue' => $this->previousValue !== [] ? $this->previousValue : null,
             'newValue' => $this->newValue !== [] ? $this->newValue : null,
         ];

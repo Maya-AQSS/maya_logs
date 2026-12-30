@@ -120,7 +120,9 @@ it('only cancels for those who could have asked for it', function () {
         'status' => 'pending', 'requested_by' => (string) Str::uuid(),
     ]);
 
-    $this->postJson("/api/v1/deployments/requests/{$request->id}/cancel")->assertForbidden();
+    $this->postJson("/api/v1/deployments/requests/{$request->id}/cancel")->assertForbidden()->assertExactJson([
+        'error' => ['code' => 'deployments_permission_denied', 'message' => __('deployments.forbidden')],
+    ]);
     expect($request->refresh()->status->value)->toBe('pending');
 });
 
@@ -185,6 +187,53 @@ it('takes to production only versions that have been tested', function () {
         ->assertJsonPath('data.tag', null);
 });
 
+it('does not take to production what may no longer work in development', function (array $dev, int $days) {
+    config(['deployments.environment' => 'prod']);
+    reportEnvironment('dev', ['running_version' => NEWEST, ...$dev], ['tag' => 'v1.1.0']);
+    $this->travel($days)->days();
+    reportEnvironment('prod');
+
+    askChange(environment: 'prod')->assertJsonPath('errors.version.0', __('deployments.not_tested'));
+})->with([
+    'its agent has gone silent' => [[], 3],
+    'its health is unknown' => [['health' => 'unknown'], 0],
+]);
+
+it('tells going up from going back when what runs is not among the reported versions', function (string $runs, string $since, string $version, string $action, array $missing, int $status) {
+    reportEnvironment('dev', ['running_version' => $runs, 'deployed_at' => $since]);
+    DB::table('user_resolved_permissions')->whereIn('permission_slug', $missing)->delete();
+
+    askChange($version, action: $action)->assertStatus($status);
+})->with([
+    'its number is higher: not up' => ['2.0.0', '2026-12-22T11:00:00Z', OLDEST, 'deploy', ['deployments.rollback'], 422],
+    'its number is higher: back' => ['2.0.0', '2026-12-22T11:00:00Z', OLDEST, 'rollback', ['deployments.promote'], 201],
+    'its main build is older: up' => ['0.0.0-main.9.gbbbbbbb', '2026-12-22T11:55:00Z', NEWEST, 'deploy', ['deployments.rollback'], 201],
+    'released after it was deployed: up' => ['2.0.0', '2026-12-22T11:00:00Z', NEWEST, 'deploy', ['deployments.rollback'], 201],
+    'impossible to know: up' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'deploy', ['deployments.rollback'], 403],
+    'impossible to know: back' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'rollback', ['deployments.promote'], 403],
+    'impossible to know, with both permissions' => ['cfb6d406', '2026-12-22T11:55:00Z', '1.0.0', 'rollback', [], 201],
+]);
+
+it('needs both permissions when nobody knows what runs in production', function (array $missing, string $version, string $action, int $status) {
+    config(['deployments.environment' => 'prod']);
+    $history = [
+        ['version' => OLDEST, 'deployed_at' => '2026-10-02T10:00:00Z', 'status' => 'ok'],
+        ['version' => '1.0.0', 'deployed_at' => '2026-11-17T12:36:00Z', 'status' => 'ok'],
+    ];
+    reportEnvironment('dev');
+    reportEnvironment('prod', ['history' => $history]);
+    reportEnvironment('prod', ['running_version' => null, 'history' => $history]);
+    DB::table('user_resolved_permissions')->whereIn('permission_slug', $missing)->delete();
+
+    askChange($version, 'prod', $action)->assertStatus($status);
+    expect(DeploymentRequest::count())->toBe($status === 201 ? 1 : 0);
+})->with([
+    'an old one, without permission to go back' => [['deployments.rollback'], OLDEST, 'deploy', 403],
+    'an old one, without permission to go up' => [['deployments.promote'], OLDEST, 'rollback', 403],
+    'the one in development, without permission to go back' => [['deployments.rollback'], '1.0.0', 'deploy', 403],
+    'with both' => [[], OLDEST, 'rollback', 201],
+]);
+
 it('publishes an untagged version with the number the user saw', function () {
     config(['deployments.environment' => 'prod']);
     reportEnvironment('dev', ['running_version' => NEWEST], ['next_version' => '1.1.0']);
@@ -234,6 +283,59 @@ it('cancels at once what nobody has picked up, and tells the agent about the res
     tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
 });
 
+it('writes down and audits who asks for a change and who cancels it', function () {
+    $audits = recordAudits();
+    reportEnvironment('dev');
+    $other = (string) Str::uuid();
+    foreach (['logs.login', 'deployments.index', 'deployments.promote'] as $slug) {
+        DB::table('user_resolved_permissions')->insert(['user_id' => $other, 'permission_slug' => $slug]);
+    }
+    $as = fn (string $userId) => app('events')->listen(RouteMatched::class,
+        fn ($event) => $event->request->attributes->set('jwt_user', ['id' => $userId, 'sub' => $userId]));
+
+    $pending = askChange()->json('data.id');
+    $as($other);
+    $this->postJson("/api/v1/deployments/requests/{$pending}/cancel")->assertOk();
+
+    $running = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $as($this->userId);
+    $this->postJson("/api/v1/deployments/requests/{$running}/cancel")->assertOk();
+    // Otra vez, y otra persona: sigue constando la primera.
+    $as($other);
+    $this->postJson("/api/v1/deployments/requests/{$running}/cancel")->assertOk()->assertJsonPath('data.cancel_requested', true);
+
+    expect(DeploymentRequest::query()->orderBy('id')->pluck('cancelled_by')->all())->toBe([$other, $this->userId])
+        ->and(array_map(fn (array $audit): array => [$audit['entity'], $audit['action'], $audit['user']], $audits->getArrayCopy()))->toBe([
+            ['deployment_request', 'request', $this->userId],
+            ['deployment_request', 'cancel', $other],
+            ['deployment_request', 'request', $other],
+            ['deployment_request', 'cancel', $this->userId],
+        ])
+        ->and(json_encode($audits[0]['new']))->toBe(json_encode([
+            'service' => 'maya-audit', 'environment' => 'dev', 'action' => 'deploy', 'version' => NEWEST, 'tag' => null,
+            'from_version' => '1.0.0', 'rehearsal' => false,
+        ]))
+        ->and(json_encode([$audits[1]['previous'], $audits[1]['new']]))
+        ->toBe('[{"status":"pending"},{"status":"cancelled","cancel_requested":false}]')
+        ->and(json_encode([$audits[3]['previous'], $audits[3]['new']]))
+        ->toBe('[{"status":"running"},{"status":"running","cancel_requested":true}]');
+});
+
+it('does not audit a change that is refused', function () {
+    $audits = recordAudits();
+    reportEnvironment('dev');
+
+    askChange('9.9.9')->assertUnprocessable();
+    $id = askChange()->json('data.id');
+    askChange(OLDEST, action: 'rollback')->assertConflict();
+    claimAs('dev');
+    tellProgress('dev', $id, ['status' => 'done']);
+    $this->postJson("/api/v1/deployments/requests/{$id}/cancel")->assertConflict();
+
+    expect(array_column($audits->getArrayCopy(), 'action'))->toBe(['request']);
+});
+
 it('never runs late what nobody picked up in time', function () {
     reportEnvironment('dev');
     $id = askChange()->json('data.id');
@@ -259,6 +361,72 @@ it('gives up on a change whose agent went silent, but not on a long one', functi
         ->assertJsonPath('data.0.status', 'failed')
         ->assertJsonPath('data.0.message', __('deployments.silent'));
 });
+
+it('believes an agent that comes back to say how the change ended', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    $this->getJson('/api/v1/deployments/maya-audit/requests')->assertJsonPath('data.0.message', __('deployments.silent'));
+
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+
+    $this->getJson("/api/v1/deployments/requests/{$id}")
+        ->assertJsonPath('data.status', 'done')
+        ->assertJsonPath('data.message', null)
+        ->assertJsonPath('data.elapsed_seconds', 660);
+    tellProgress('dev', $id, ['status' => 'failed'])->assertConflict();
+});
+
+it('reopens a change whose agent comes back still working on it', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    reportEnvironment('dev');
+    $this->getJson('/api/v1/deployments/maya-audit/requests')->assertJsonPath('data.0.status', 'failed');
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertOk();
+
+    $this->getJson("/api/v1/deployments/requests/{$id}")
+        ->assertJsonPath('data.status', 'running')
+        ->assertJsonPath('data.message', null)
+        ->assertJsonPath('data.finished_at', null);
+    askChange(OLDEST, action: 'rollback')->assertConflict();
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+});
+
+it('does not reopen a change when there is another one, but believes how it ended', function () {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    claimAs('dev')->assertOk();
+    $this->travel(11)->minutes();
+    reportEnvironment('dev');
+    $other = askChange(OLDEST, action: 'rollback')->assertCreated()->json('data.id');
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
+    tellProgress('dev', $id, ['status' => 'done'])->assertOk();
+
+    expect(DeploymentRequest::query()->orderBy('id')->pluck('status', 'id')->map->value->all())
+        ->toBe([$id => 'done', $other => 'pending']);
+});
+
+it('does not reopen what nobody picked up nor what ended', function (Closure $end) {
+    reportEnvironment('dev');
+    $id = askChange()->json('data.id');
+    $end($id);
+
+    tellProgress('dev', $id, ['status' => 'running'])->assertConflict();
+})->with([
+    'nobody picked it up' => [function (): void {
+        test()->travel(3)->minutes();
+        claimAs('dev')->assertNoContent();
+    }],
+    'it failed' => [function (int $id): void {
+        claimAs('dev')->assertOk();
+        tellProgress('dev', $id, ['status' => 'failed'])->assertOk();
+    }],
+]);
 
 it('keeps each agent to its own environment', function () {
     reportEnvironment('dev');

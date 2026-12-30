@@ -123,6 +123,11 @@ frontend:
       ''self'''
 scheduler:
   enabled: true
+  # Además de las reglas, vacía la cola de reintentos (backend/routes/console.php): con los 192 Mi por
+  # defecto no cabe el proceso de más.
+  resources:
+    requests: { cpu: 25m, memory: 128Mi }
+    limits: { cpu: 300m, memory: 384Mi }
 ingress:
   host: logs.ceedcv
   apiHost: api.logs.ceedcv

@@ -41,11 +41,16 @@ use App\Services\ErrorCodeService;
 use App\Services\LogService;
 use App\Services\PanelUserService;
 use App\Services\SeverityRankingService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Maya\Auth\Support\JwtSubject;
 use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
 use Maya\Profile\Repositories\Contracts\UserProfileResolverInterface;
 use Maya\Profile\Repositories\Resolvers\FdwAcademicResolver;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -88,6 +93,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->ensureSecretsAreSet();
+
+        // Sanear un comentario puede costar cerca de un segundo de CPU.
+        RateLimiter::for('comments', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by(JwtSubject::fromRequest($request) ?? (string) $request->ip()));
+
         // Bloque de bootstrap FDW compartido (shared-platform-laravel):
         // forceScheme(https) en production/staging, Broadcast::routes bajo
         // /api/v1 con middleware ['api','jwt'] (default), listener FdwTeardown
@@ -108,5 +119,23 @@ class AppServiceProvider extends ServiceProvider
                 ProfileMigrations::userPermissions(),
             ],
         ]);
+    }
+
+    /**
+     * Sin una clave de cifrado válida o sin el secreto de Reverb, cualquiera puede hacer las firmas
+     * que comprueba la app: mejor que no arranque. En local los rellena up.sh, que ya usa artisan.
+     */
+    private function ensureSecretsAreSet(): void
+    {
+        if ($this->app->environment('local', 'testing')) {
+            return;
+        }
+
+        // Falla también con una clave que no mide lo que debe, como «base64:».
+        $this->app->make('encrypter');
+
+        if (config('broadcasting.default') === 'reverb' && blank(config('reverb.apps.apps.0.secret'))) {
+            throw new RuntimeException('REVERB_APP_SECRET is not configured.');
+        }
     }
 }

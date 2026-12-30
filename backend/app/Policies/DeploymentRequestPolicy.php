@@ -28,9 +28,9 @@ class DeploymentRequestPolicy
     public function create(?User $user, DeploymentAction $action): Response
     {
         [$userId, $jwtProfile] = $this->jwtContext();
-        $permissions = $userId === '' ? [] : ($this->profileService->getProfile($userId, $jwtProfile)->extra['permissions'] ?? []);
+        $permissions = $userId === '' ? [] : $this->permissionsFor($userId, $jwtProfile);
 
-        return in_array($action->permission(), (array) $permissions, true)
+        return in_array($action->permission(), $permissions, true)
             ? Response::allow()
             : Response::deny(__('deployments.forbidden'), 'deployments_permission_denied')->withStatus(403);
     }
